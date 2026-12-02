@@ -1,6 +1,4 @@
-# Cinématique inverse — réservé à l'étape 2 (à coder par vous).
-
-## Aide-mémoire : la classe `SO101`
+# Aide-mémoire : la classe `SO101`
 
 Source : [so101_sim/robot.py](../so101_sim/robot.py).
 
