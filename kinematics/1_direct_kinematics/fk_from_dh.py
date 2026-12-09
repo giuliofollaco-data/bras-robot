@@ -7,15 +7,6 @@ robot = SO101()
 mujoco.mj_resetData(robot.model, robot.data)
 mujoco.mj_forward(robot.model, robot.data)
 
-# id = 5
-# print(
-#     robot.data.xpos[id], "\n",
-#     robot.data.xmat[id].reshape(3, 3), "\n",
-#     robot.data.xquat[id], "\n \n",
-#     robot.data.xanchor[id], "\n",
-#     robot.data.xaxis[id]
-# )
-
 def perpendiculaire_commune(p1, z1, p2, z2) :
     """calcule la perpendiculaire commune et son pied entre deux droite
     p1, p2 : array(3,)
@@ -77,25 +68,24 @@ def extract_from_mj() :
 
     # Base
     s0 = robot.model.site("baseframe").id
-    R0 = robot.data.site_xmat[s0].reshape(3, 3)
-    axes.append((robot.data.site_xpos[s0], R0[:,2]))
+    R0 = robot.data.site_xmat[s0].reshape(3, 3).copy()
+    axes.append((robot.data.site_xpos[s0].copy(), R0[:,2]))
 
     # Joints
     for joint_name in robot.joint_names :
         j_id = robot.model.joint(joint_name).id
-        axes.append((robot.data.xanchor[j_id], robot.data.xaxis[j_id]))
+        axes.append((robot.data.xanchor[j_id].copy(), robot.data.xaxis[j_id].copy()))
 
     # End effector
     s_ee = robot.model.site("gripperframe").id
-    R_gripper = robot.data.site_xmat[s_ee].reshape(3, 3)
-    p_ee, z_ee = (robot.data.site_xpos[s_ee], R_gripper[:,2])
+    R_ee = robot.data.site_xmat[s_ee].reshape(3, 3).copy()
+    p_ee = robot.data.site_xpos[s_ee].copy()
 
-    return axes, (p_ee, z_ee)
+    return axes, p_ee, R_ee
 
-def frame_calculation() :
+def frame_calculation(axes) :
     """calcule les reperes sous les conventions DH modifiées du SO101"""
 
-    axes, _ = extract_from_mj()
     frame = []
     for i in range(5) :
         # Base (0) -> shoulder_pan (1) -> ... -> wrist_flex (4)
@@ -107,10 +97,8 @@ def frame_calculation() :
 
     return frame
 
-def dh_table() :
-    """calule la table dh sous les conventions modifées"""
-    axes, (p_ee, z_ee) = extract_from_mj()
-    frame = frame_calculation()
+def dh_table(axes, frame) :
+    """calule la table dh à q = 0 sous les conventions modifiées"""
     dh = []
     for i in range(5) :
         (O1, Q2, x1) = frame[i]
@@ -124,5 +112,70 @@ def dh_table() :
         dh.append((alpha, a, d, theta))
     return dh
 
+def transformation_homogene(dh_row):
+    """transformation homogène {i-1} -> {i} via une ligne de la table dh convention dh modifiée"""
+    alpha = dh_row[0]
+    a = dh_row[1]
+    d = dh_row[2]
+    theta = dh_row[3]
+    result = np.array([
+        [np.cos(theta), -np.sin(theta), 0, a],
+        [np.sin(theta)*np.cos(alpha), np.cos(theta)*np.cos(alpha), -np.sin(alpha), -np.sin(alpha)*d],
+        [np.sin(theta)*np.sin(alpha), np.cos(theta)*np.sin(alpha), np.cos(alpha), np.cos(alpha)*d],
+        [0, 0, 0, 1]
+    ])
+    return result
+
+def forward(q, axes, frame, dh, p_ee, R_ee) :
+    """configuration angulaire q =(q1, ..., qn), table dh, config end effector => transformation homogène wolrd -> end effector"""
+
+    n = len(dh)
+
+    if q.size != n :
+        raise ValueError(f"Nombre de paramètres angulaires incohérent : \n q : {q.size} \n dh : {n}")
+
+    # Inititalisation : transformation world -> base à q = 0
+    (O0, x0, z0) = frame[0][0], frame[0][2], axes[0][1]
+    R0 = np.stack((x0, np.cross(z0, x0), z0), axis=1)
+    T = np.block([
+        [R0, O0.reshape(3, 1)],
+        [np.zeros((1, 3)), np.ones((1, 1))]
+    ])
+
+    # FK
+    for i in range(n) :
+        alpha, a, d, theta = dh[i]
+        theta = theta + q[i]
+        T = T @ transformation_homogene((alpha, a, d, theta))
+
+    # Transformation 5 -> end effector à q=0
+    T_ee_0 = np.block([
+        [R_ee, p_ee.reshape(3, 1)],
+        [np.zeros((1, 3)), np.ones((1, 1))]
+    ])
+
+    (O5, x5, z5) = frame[5][0], frame[5][2], axes[5][1]
+    R5 = np.stack((x5, np.cross(z5, x5), z5), axis=1)
+    T5 = np.block([
+        [R5, O5.reshape(3, 1)],
+        [np.zeros((1, 3)), np.ones((1, 1))]
+    ])
+
+    T_ee = np.linalg.inv(T5) @ T_ee_0
+
+    # Résultat
+    T = T @ T_ee
+
+    return T
+
+
 if __name__ == "__main__" :
-    print(dh_table())
+    axes, p_ee, R_ee = extract_from_mj()
+    frame = frame_calculation(axes)
+    dh = dh_table(axes, frame)
+
+    angle = np.pi/12
+    q = np.array([angle, angle, angle, angle, angle])
+    T = forward(q, axes, frame, dh, p_ee, R_ee)
+
+    print(T)
