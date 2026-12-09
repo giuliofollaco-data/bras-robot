@@ -4,8 +4,8 @@ import mujoco
 
 robot = SO101()
 
-mujoco.mj_resetData(robot.model, robot.data)
-mujoco.mj_forward(robot.model, robot.data)
+mujoco.mj_resetData(robot.model, robot.data) # type: ignore
+mujoco.mj_forward(robot.model, robot.data) # type: ignore
 
 def perpendiculaire_commune(p1, z1, p2, z2) :
     """calcule la perpendiculaire commune et son pied entre deux droite
