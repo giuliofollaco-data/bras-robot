@@ -49,11 +49,11 @@
 % --- Métadonnées ---
 \title{%
   \vspace{-1cm}
-  \textbf{Modélisation, contrôle classique et apprentissage moteur}\\[0.3em]
-  \large Étude complète d'un bras manipulateur 5 DDL (SO-101) en simulation MuJoCo et sur matériel réel
+  \textbf{Modélisation, contrôle et apprentissage}\\[0.3em]
+  \large Étude complète d'un bras robot 5 DDL (SO-101) en simulation MuJoCo
 }
 \author{Giulio Follaco}
-\date{Dernière mise à jour : \today}
+\date{Version : 0.0}
 
 \begin{document}
 
@@ -64,15 +64,27 @@
 Ce rapport documente la modélisation cinématique et dynamique, le contrôle classique (cinématique directe, Jacobienne, cinématique inverse DLS/QP, commande en boucle fermée) ainsi que l'apprentissage moteur (RL, Sim2Real, apprentissage par imitation, Diffusion Policy et VLA) appliqués au bras manipulateur 5 DDL \textbf{SO-101} sous MuJoCo. Chaque brique algorithmique est implémentée \emph{from scratch}, formulée mathématiquement puis validée quantitativement face aux références de l'état de l'art.
 \end{abstract}
 
+\newpage
 \tableofcontents
 \newpage
 
 % =============================================================================
-\section{Introduction et plateforme expérimentale}
+\section*{Introduction}
 % =============================================================================
 
-\subsection{Objectifs du projet}
-\todo{Présenter le contexte du projet, la démarche (théorie $\rightarrow$ implémentation \emph{from scratch} $\rightarrow$ validation chiffrée) et la complémentarité entre contrôle classique et apprentissage.}
+L'articulation entre modélisation théorique et interaction avec le monde physique constitue aujourd'hui un axe majeur de recherche et développement. Dans cette perspective, la robotique offre un cadre privilégié pour confronter les outils issus des mathématiques appliquées, de l'automatique et de l'apprentissage automatique aux contraintes des systèmes mécaniques réels. Ce travail, mené en parallèle d'une année de césure à Centrale Lyon, s'inscrit dans cette démarche d'appropriation des méthodes fondamentales du contrôle robotique.
+
+L'étude porte sur la modélisation et la commande d'un bras manipulateur à 5 degrés de liberté (5-DOF), architecture représentative pour l'analyse de la cinématique et de la dynamique des systèmes articulés. Le choix de la plateforme s'est porté sur le bras SO-101 conçu par HuggingFace (LeRobot), retenu pour la maturité de son écosystème open-source, la disponibilité de ses modèles et son coût matériel réduit, rendant envisageable une validation expérimentale ultérieure (sim-to-real).
+
+Le spectre de la robotique couvrant un large ensemble de disciplines, ce document se concentre sur deux volets complémentaires : la commande géométrique classique et l'apprentissage par renforcement. Il présente l'ensemble de la chaîne méthodologique mise en œuvre en simulation, depuis la formulation de la cinématique directe et la résolution du problème de cinématique inverse jusqu'à l'entraînement de politiques de contrôle par l'algorithme Proximal Policy Optimization (PPO).
+
+L'essor rapide des modèles d'intelligence artificielle générative transforme en profondeur les pratiques d'ingénierie et de recherche. Ignorer ces outils dans un projet technique contemporain serait peu réaliste. Toutefois, l'assimilation rigoureuse des concepts mathématiques et algorithmiques exige une implémentation directe par le concepteur, sans délégation de la logique fondamentale.
+
+Afin de concilier efficacité méthodologique et maîtrise théorique, un protocole strict d'usage de l'IA a été formalisé dès l'initialisation du projet via un fichier de directives (\texttt{AGENTS.md}). Ce cadre interdit à l'assistant toute génération, complétion ou correction du code coeur. Ceci inclue : les modèles cinématiques, la formulation des Jacobiennes, les boucles de commande, les fonctions de récompense et les architectures d'apprentissage. L'outil est ainsi restreint à un rôle de tuteur technique : validation des formulations mathématiques, revue critique du code produit, détection d'instabilités numériques et clarification ponctuelle de l'API du simulateur. La génération de code demeure exceptionnellement tolérée pour les couches purement périphériques (visualisation, journalisation, outillage), garantissant que l'intégralité des algorithmes étudiés reste conçue, implémentée et déboguée de manière autonome.
+
+% =============================================================================
+\section{Plateforme experimentale}
+% =============================================================================
 
 \subsection{Le bras manipulateur SO-101 et son modèle MuJoCo}
 Le robot étudié est le bras manipulateur 5 degrés de liberté \textbf{SO-101} (actionné par 5 servomoteurs rotoïdes \texttt{STS3215} : \texttt{shoulder\_pan}, \texttt{shoulder\_lift}, \texttt{elbow\_flex}, \texttt{wrist\_flex}, \texttt{wrist\_roll}, complétés par un actionneur de préhension \texttt{gripper} non inclus dans la chaîne cinématique du poignet). La pose de l'effecteur est définie par le repère \texttt{gripperframe}, exprimé dans le repère monde de la scène MuJoCo.
@@ -80,7 +92,7 @@ Le robot étudié est le bras manipulateur 5 degrés de liberté \textbf{SO-101}
 \todo{Ajouter un schéma ou une capture de la scène MuJoCo et un tableau synthétique des butées articulaires.}
 
 % =============================================================================
-\section{Cinématique directe (Forward Kinematics)}
+\section{Cinématique directe}
 % =============================================================================
 
 \subsection{Paramétrisation de Denavit--Hartenberg modifiée}
@@ -191,9 +203,18 @@ Le modèle cinématique est validé sur $N = 10\,000$ configurations tirées uni
 \todo{Pipeline LeRobot Dataset, Behavior Cloning et mise en évidence de la dérive $O(T^2\epsilon)$, DAgger, Diffusion Policy minimale \emph{from scratch}~\cite{chi2023diffusion} vs ACT, fine-tuning SmolVLA / $\pi_{0.5}$ et évaluation hors distribution (OOD).}
 
 % =============================================================================
-\section{Déploiement sur SO-101 réel et conclusion}
+\section{Déploiement sur SO-101 réel}
 % =============================================================================
 \todo{Identification système sim $\leftrightarrow$ réel, transfert des contrôleurs et politiques apprises sur le robot physique, bilan critique et perspectives.}
+
+% =============================================================================
+\section*{Conclusion}
+% =============================================================================
+
+% =============================================================================
+\section*{Annexes}
+% =============================================================================
+
 
 % =============================================================================
 \bibliographystyle{plain}

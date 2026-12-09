@@ -871,6 +871,7 @@ INPUT /usr/local/texlive/2022/texmf-dist/fonts/tfm/public/lm/lmbsy7.tfm
 INPUT /usr/local/texlive/2022/texmf-dist/fonts/tfm/public/lm/ec-lmr10.tfm
 INPUT /usr/local/texlive/2022/texmf-dist/fonts/tfm/public/lm/ec-lmbx10.tfm
 INPUT /usr/local/texlive/2022/texmf-dist/fonts/tfm/public/lm/ec-lmri10.tfm
+INPUT /usr/local/texlive/2022/texmf-var/fonts/map/pdftex/updmap/pdftex.map
 INPUT /usr/local/texlive/2022/texmf-dist/fonts/tfm/public/lm/ec-lmr12.tfm
 INPUT /usr/local/texlive/2022/texmf-dist/fonts/tfm/public/lm/ec-lmbx12.tfm
 INPUT ./rapport.toc
@@ -886,14 +887,12 @@ INPUT /usr/local/texlive/2022/texmf-dist/fonts/tfm/public/lm/rm-lmbx10.tfm
 INPUT /usr/local/texlive/2022/texmf-dist/fonts/tfm/public/lm/lmmib10.tfm
 INPUT /usr/local/texlive/2022/texmf-dist/fonts/tfm/public/lm/lmbsy10.tfm
 OUTPUT rapport.toc
-INPUT /usr/local/texlive/2022/texmf-var/fonts/map/pdftex/updmap/pdftex.map
-INPUT /usr/local/texlive/2022/texmf-dist/fonts/tfm/public/lm/ec-lmbx12.tfm
-INPUT /usr/local/texlive/2022/texmf-dist/fonts/tfm/public/lm/ec-lmri10.tfm
 INPUT /usr/local/texlive/2022/texmf-dist/tex/latex/lm/t1lmtt.fd
 INPUT /usr/local/texlive/2022/texmf-dist/tex/latex/lm/t1lmtt.fd
 INPUT /usr/local/texlive/2022/texmf-dist/tex/latex/lm/t1lmtt.fd
 INPUT /usr/local/texlive/2022/texmf-dist/tex/latex/lm/t1lmtt.fd
 INPUT /usr/local/texlive/2022/texmf-dist/fonts/tfm/public/lm/ec-lmtt10.tfm
+INPUT /usr/local/texlive/2022/texmf-dist/fonts/tfm/public/lm/ec-lmbx12.tfm
 INPUT /usr/local/texlive/2022/texmf-dist/fonts/tfm/public/lm/ec-lmr8.tfm
 INPUT /usr/local/texlive/2022/texmf-dist/fonts/tfm/public/lm/ec-lmr6.tfm
 INPUT /usr/local/texlive/2022/texmf-dist/fonts/tfm/public/lm/ec-lmcsc10.tfm
@@ -918,6 +917,7 @@ INPUT ../kinematics/forward_kinematics/figures//fig3_erreur_trajectoire.png
 INPUT ../kinematics/forward_kinematics/figures//fig3_erreur_trajectoire.png
 INPUT ../kinematics/forward_kinematics/figures//fig3_erreur_trajectoire.png
 INPUT ../kinematics/forward_kinematics/figures//fig3_erreur_trajectoire.png
+INPUT /usr/local/texlive/2022/texmf-dist/fonts/tfm/public/lm/ec-lmri10.tfm
 INPUT ./rapport.bbl
 INPUT rapport.bbl
 INPUT ./rapport.bbl
