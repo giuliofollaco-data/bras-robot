@@ -1,0 +1,49 @@
+\begin{thebibliography}{1}
+
+\bibitem{agarwal2021deep}
+Rishabh Agarwal, Max Schwarzer, Pablo~Samuel Castro, Aaron~C. Courville, and
+  Marc~G. Bellemare.
+\newblock Deep reinforcement learning at the edge of the statistical precipice.
+\newblock In {\em Advances in Neural Information Processing Systems (NeurIPS)},
+  2021.
+
+\bibitem{buss2004introduction}
+Samuel~R. Buss.
+\newblock Introduction to inverse kinematics with jacobian transpose,
+  pseudoinverse and damped least squares methods.
+\newblock {\em IEEE Journal of Robotics and Automation}, 2004.
+
+\bibitem{chi2023diffusion}
+Cheng Chi, Siyuan Feng, Yilun Du, Zhenjia Xu, Eric Cousineau, Benjamin
+  Burchfiel, and Shuran Song.
+\newblock Diffusion policy: Visuomotor policy learning via action diffusion.
+\newblock {\em The International Journal of Robotics Research}, 2023.
+
+\bibitem{haviland2022manipulator}
+Jesse Haviland and Peter Corke.
+\newblock Manipulator differential kinematics part 1: Kinematics, velocity, and
+  applications.
+\newblock {\em arXiv preprint arXiv:2207.01796}, 2022.
+
+\bibitem{lynch2017modern}
+Kevin~M. Lynch and Frank~C. Park.
+\newblock {\em Modern Robotics: Mechanics, Planning, and Control}.
+\newblock Cambridge University Press, 2017.
+
+\bibitem{schulman2017proximal}
+John Schulman, Filip Wolski, Prafulla Dhariwal, Alec Radford, and Oleg Klimov.
+\newblock Proximal policy optimization algorithms.
+\newblock {\em arXiv preprint arXiv:1707.06347}, 2017.
+
+\bibitem{siciliano2009robotics}
+Bruno Siciliano, Lorenzo Sciavicco, Luigi Villani, and Giuseppe Oriolo.
+\newblock {\em Robotics: Modelling, Planning and Control}.
+\newblock Springer, 2009.
+
+\bibitem{sugihara2011solvability}
+Tomomichi Sugihara.
+\newblock Solvability-unconcerned inverse kinematics by the
+  levenberg--marquardt method.
+\newblock {\em IEEE Transactions on Robotics}, 27(5):984--991, 2011.
+
+\end{thebibliography}

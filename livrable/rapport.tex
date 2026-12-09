@@ -1,0 +1,202 @@
+\documentclass[11pt,a4paper]{article}
+
+% --- Encodage et langue ---
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage{lmodern}
+\usepackage{microtype}
+
+% --- Mise en page ---
+\usepackage[margin=2.4cm, headheight=14pt]{geometry}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{xcolor}
+
+% --- Mathématiques et physique ---
+\usepackage{amsmath,amssymb,amsfonts,bm}
+\usepackage{siunitx}
+\sisetup{locale = FR, detect-all}
+
+% --- Figures et tableaux ---
+\usepackage{graphicx}
+\graphicspath{{../kinematics/forward_kinematics/figures/}}
+\usepackage{booktabs}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{float}
+
+% --- Liens et bibliographie ---
+\usepackage[colorlinks=true, linkcolor=blue!60!black, citecolor=teal!70!black, urlcolor=blue!70!black]{hyperref}
+
+% --- En-têtes et pieds de page ---
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\small\textcolor{gray}{Contrôle et apprentissage moteur sur bras manipulateur SO-101}}
+\rhead{\small\textcolor{gray}{\leftmark}}
+\cfoot{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+% --- Macros mathématiques utiles ---
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\SO}{\mathrm{SO}(3)}
+\newcommand{\SE}{\mathrm{SE}(3)}
+\newcommand{\vect}[1]{\bm{#1}}
+\newcommand{\mat}[1]{\bm{#1}}
+\newcommand{\todo}[1]{\par\medskip\noindent\colorbox{amber!15}{\parbox{\dimexpr\linewidth-2\fboxsep}{\textbf{[À compléter]} #1}}\par\medskip}
+\definecolor{amber}{RGB}{217, 119, 6}
+
+% --- Métadonnées ---
+\title{%
+  \vspace{-1cm}
+  \textbf{Modélisation, contrôle classique et apprentissage moteur}\\[0.3em]
+  \large Étude complète d'un bras manipulateur 5 DDL (SO-101) en simulation MuJoCo et sur matériel réel
+}
+\author{Giulio Follaco}
+\date{Dernière mise à jour : \today}
+
+\begin{document}
+
+\maketitle
+\thispagestyle{empty}
+
+\begin{abstract}
+Ce rapport documente la modélisation cinématique et dynamique, le contrôle classique (cinématique directe, Jacobienne, cinématique inverse DLS/QP, commande en boucle fermée) ainsi que l'apprentissage moteur (RL, Sim2Real, apprentissage par imitation, Diffusion Policy et VLA) appliqués au bras manipulateur 5 DDL \textbf{SO-101} sous MuJoCo. Chaque brique algorithmique est implémentée \emph{from scratch}, formulée mathématiquement puis validée quantitativement face aux références de l'état de l'art.
+\end{abstract}
+
+\tableofcontents
+\newpage
+
+% =============================================================================
+\section{Introduction et plateforme expérimentale}
+% =============================================================================
+
+\subsection{Objectifs du projet}
+\todo{Présenter le contexte du projet, la démarche (théorie $\rightarrow$ implémentation \emph{from scratch} $\rightarrow$ validation chiffrée) et la complémentarité entre contrôle classique et apprentissage.}
+
+\subsection{Le bras manipulateur SO-101 et son modèle MuJoCo}
+Le robot étudié est le bras manipulateur 5 degrés de liberté \textbf{SO-101} (actionné par 5 servomoteurs rotoïdes \texttt{STS3215} : \texttt{shoulder\_pan}, \texttt{shoulder\_lift}, \texttt{elbow\_flex}, \texttt{wrist\_flex}, \texttt{wrist\_roll}, complétés par un actionneur de préhension \texttt{gripper} non inclus dans la chaîne cinématique du poignet). La pose de l'effecteur est définie par le repère \texttt{gripperframe}, exprimé dans le repère monde de la scène MuJoCo.
+
+\todo{Ajouter un schéma ou une capture de la scène MuJoCo et un tableau synthétique des butées articulaires.}
+
+% =============================================================================
+\section{Cinématique directe (Forward Kinematics)}
+% =============================================================================
+
+\subsection{Paramétrisation de Denavit--Hartenberg modifiée}
+Selon la convention de Denavit--Hartenberg (DH) modifiée~\cite{siciliano2009robotics,lynch2017modern}, la transformation homogène élémentaire $\mat{T}_i^{i-1} \in \SE$ faisant passer du repère $\{i-1\}$ au repère $\{i\}$ est définie par les quatre paramètres $(\alpha_{i-1}, a_{i-1}, d_i, \theta_i)$ :
+\begin{equation}
+  \mat{T}_i^{i-1}(\theta_i) =
+  \begin{bmatrix}
+    \cos\theta_i & -\sin\theta_i & 0 & a_{i-1} \\
+    \sin\theta_i \cos\alpha_{i-1} & \cos\theta_i \cos\alpha_{i-1} & -\sin\alpha_{i-1} & -d_i \sin\alpha_{i-1} \\
+    \sin\theta_i \sin\alpha_{i-1} & \cos\theta_i \sin\alpha_{i-1} & \cos\alpha_{i-1} & d_i \cos\alpha_{i-1} \\
+    0 & 0 & 0 & 1
+  \end{bmatrix},
+\end{equation}
+où l'angle articulaire total vaut $\theta_i(q_i) = q_i + \theta_{i,\text{offset}}$.
+
+\subsection{Extraction géométrique automatique de la table DH}
+À la configuration de référence $\vect{q} = \vect{0}$, les axes articulaires $(\vect{p}_i, \hat{\vect{z}}_i)$ sont extraits dans le repère monde. Pour chaque paire d'axes consécutifs, la perpendiculaire commune est calculée analytiquement (système linéaire $2\times 2$ dans le cas non parallèle, projection orthogonale dans le cas parallèle), ce qui fixe les origines $O_i$, les pieds $Q_i$ et les axes $\hat{\vect{x}}_i$.
+
+\begin{table}[H]
+  \centering
+  \caption{Table DH modifiée extraite automatiquement pour le SO-101 à $\vect{q} = \vect{0}$.}
+  \label{tab:dh_so101}
+  \begin{tabular}{@{}lrrrr@{}}
+    \toprule
+    Articulation $i$ & $\alpha_{i-1}$ (\si{\radian}) & $a_{i-1}$ (\si{\milli\meter}) & $d_i$ (\si{\milli\meter}) & $\theta_{i,\text{offset}}$ (\si{\radian}) \\
+    \midrule
+    1. \texttt{shoulder\_pan}  & $-3.141593$ & $+38.835$ & $-116.600$ & $0.000000$ \\
+    2. \texttt{shoulder\_lift} & $+1.570796$ & $+30.399$ & $-18.278$  & $-1.327009$ \\
+    3. \texttt{elbow\_flex}    & $0.000000$  & $+116.000$ & $0.000$   & $+1.288481$ \\
+    4. \texttt{wrist\_flex}    & $0.000000$  & $+135.000$ & $+18.100$ & $-1.532268$ \\
+    5. \texttt{wrist\_roll}    & $+1.570796$ & $0.000$    & $0.000$   & $0.000000$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+La pose complète de l'effecteur \texttt{gripperframe} dans le repère monde s'obtient en intégrant les deux transformations rigides constantes aux bornes ($\mat{T}_{0,\text{DH}}^{\text{world}}$ en entrée et $\mat{T}_{\text{ee}}^5$ en sortie) :
+\begin{equation}
+  \mat{T}_{\text{ee}}^{\text{world}}(\vect{q}) =
+  \mat{T}_{0,\text{DH}}^{\text{world}}
+  \left(\prod_{i=1}^{5} \mat{T}_i^{i-1}(q_i)\right)
+  \mat{T}_{\text{ee}}^5.
+\end{equation}
+
+\subsection{Validation numérique face à MuJoCo}
+Le modèle cinématique est validé sur $N = 10\,000$ configurations tirées uniformément dans les butées articulaires (graine fixe \texttt{seed = 42}), complétées par quatre cas limites déterministes ($\vect{q} = \vect{0}$, configuration \texttt{home}, butées minimales et maximales). Les métriques retenues sont la norme euclidienne en position $e_p = \|\vect{p}_{\text{FK}} - \vect{p}_{\text{MJ}}\|_2$ et la distance géodésique sur $\SO$, évaluée de manière numériquement stable près de $0$ par $\operatorname{atan2}$ sur la partie antisymétrique de $\mat{R}_{\text{FK}}^T \mat{R}_{\text{MJ}}$.
+
+\begin{table}[H]
+  \centering
+  \caption{Validation statistique de la cinématique directe ($N = 10\,000$, \texttt{seed = 42}).}
+  \label{tab:fk_validation}
+  \begin{tabular}{@{}lrrrr@{}}
+    \toprule
+    Métrique & Médiane & Percentile 99 & Maximum & Seuil \\
+    \midrule
+    Erreur de position $e_p$ (\si{\meter}) & \num{6.163e-16} & \num{1.071e-15} & \num{1.222e-15} & \num{1e-9} \\
+    Erreur d'orientation $e_R$ (\si{\radian}) & \num{2.513e-15} & \num{3.401e-15} & \num{3.856e-15} & \num{1e-9} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.82\linewidth]{fig1_trajectoire_3d.png}
+  \caption{Superposition en 3D de la trajectoire de \texttt{gripperframe} calculée par la FK DH modifiée et par MuJoCo (\texttt{mj\_forward}), avec représentation des trièdres orientés sur fond de l'espace de travail.}
+  \label{fig:fk_traj_3d}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.98\linewidth]{fig2_distribution_erreurs.png}
+  \caption{Distribution en échelle $\log_{10}$ des erreurs de position et d'orientation géodésique sur $N = 10\,000$ configurations aléatoires : l'ensemble des tirages se situe à la précision machine ($\sim 10^{-15}$).}
+  \label{fig:fk_err_dist}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.92\linewidth]{fig3_erreur_trajectoire.png}
+  \caption{Stabilité numérique de $e_p(t)$ et $e_R(t)$ le long d'une trajectoire articulaire continue $\vect{q}(t)$ de 250 points.}
+  \label{fig:fk_err_traj}
+\end{figure}
+
+\subsection{Espace de travail et degrés de liberté contrôlés (Jalon 1.4)}
+\todo{Caractériser le volume atteignable (coupes 2D/3D) et identifier les 5 degrés de liberté effectivement contrôlables de la pose 6D par le SO-101.}
+
+% =============================================================================
+\section{Cinématique différentielle et Jacobienne (P2)}
+% =============================================================================
+\todo{Dérivation de la Jacobienne géométrique $\mat{J}(\vect{q}) \in \R^{6 \times 5}$, validation croisée face aux différences finies et à \texttt{mj\_jacSite} ($< 10^{-6}$), analyse SVD des singularités et ellipsoïdes de manipulabilité~\cite{siciliano2009robotics,lynch2017modern}.}
+
+% =============================================================================
+\section{Cinématique inverse (P3)}
+% =============================================================================
+\todo{Formulation 3D/5D, solveurs numériques (transposée, pseudo-inverse, DLS / Levenberg--Marquardt adaptatif~\cite{buss2004introduction,sugihara2011solvability}), projection dans le noyau et butées, IK différentielle par QP (comparaison \texttt{mink}), benchmark sur 1\,000 cibles~\cite{haviland2022manipulator} et commande en boucle fermée.}
+
+% =============================================================================
+\section{Commande et manipulation scriptée (P4)}
+% =============================================================================
+\todo{Génération de trajectoires lisses, \emph{resolved-rate control}, modélisation dynamique/actionneur (PD saturé + gravité) et tâche de \emph{pick-and-place} scriptée (baseline pour P6 et expert pour P7).}
+
+% =============================================================================
+\section{Apprentissage par renforcement et Sim2Real (P5--P6)}
+% =============================================================================
+\todo{MDP \texttt{ReachEnv}, PPO \emph{from scratch}~\cite{schulman2017proximal} vs CleanRL, SAC+HER, protocole statistique \texttt{rliable} ($\ge 5$ graines, IQM)~\cite{agarwal2021deep}, ablation espace d'action articulaire vs cartésien, tâche \texttt{PickCube}, entraînement GPU et \emph{domain randomization}.}
+
+% =============================================================================
+\section{Apprentissage par imitation, Diffusion Policy et VLA (P7)}
+% =============================================================================
+\todo{Pipeline LeRobot Dataset, Behavior Cloning et mise en évidence de la dérive $O(T^2\epsilon)$, DAgger, Diffusion Policy minimale \emph{from scratch}~\cite{chi2023diffusion} vs ACT, fine-tuning SmolVLA / $\pi_{0.5}$ et évaluation hors distribution (OOD).}
+
+% =============================================================================
+\section{Déploiement sur SO-101 réel et conclusion}
+% =============================================================================
+\todo{Identification système sim $\leftrightarrow$ réel, transfert des contrôleurs et politiques apprises sur le robot physique, bilan critique et perspectives.}
+
+% =============================================================================
+\bibliographystyle{plain}
+\bibliography{references}
+
+\end{document}

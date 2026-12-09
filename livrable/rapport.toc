@@ -1,0 +1,15 @@
+\babel@toc {french}{}\relax 
+\contentsline {section}{\numberline {1}Introduction et plateforme expérimentale}{2}{section.1}%
+\contentsline {subsection}{\numberline {1.1}Objectifs du projet}{2}{subsection.1.1}%
+\contentsline {subsection}{\numberline {1.2}Le bras manipulateur SO-101 et son modèle MuJoCo}{2}{subsection.1.2}%
+\contentsline {section}{\numberline {2}Cinématique directe (Forward Kinematics)}{2}{section.2}%
+\contentsline {subsection}{\numberline {2.1}Paramétrisation de Denavit--Hartenberg modifiée}{2}{subsection.2.1}%
+\contentsline {subsection}{\numberline {2.2}Extraction géométrique automatique de la table DH}{2}{subsection.2.2}%
+\contentsline {subsection}{\numberline {2.3}Validation numérique face à MuJoCo}{3}{subsection.2.3}%
+\contentsline {subsection}{\numberline {2.4}Espace de travail et degrés de liberté contrôlés (Jalon 1.4)}{4}{subsection.2.4}%
+\contentsline {section}{\numberline {3}Cinématique différentielle et Jacobienne (P2)}{4}{section.3}%
+\contentsline {section}{\numberline {4}Cinématique inverse (P3)}{5}{section.4}%
+\contentsline {section}{\numberline {5}Commande et manipulation scriptée (P4)}{5}{section.5}%
+\contentsline {section}{\numberline {6}Apprentissage par renforcement et Sim2Real (P5--P6)}{5}{section.6}%
+\contentsline {section}{\numberline {7}Apprentissage par imitation, Diffusion Policy et VLA (P7)}{5}{section.7}%
+\contentsline {section}{\numberline {8}Déploiement sur SO-101 réel et conclusion}{5}{section.8}%
