@@ -1,5 +1,6 @@
 import numpy as np
 import mujoco
+import math
 
 rng = np.random.default_rng()
 
@@ -10,6 +11,8 @@ def rodrigues(theta, axis):
     axe : norme 1
     """
     U = antisym(axis)
+    if not math.isclose(np.linalg.norm(axis), 1.0):
+        raise ValueError(f"Vecteur non unitaire")
 
     return np.eye(3) + np.sin(theta) * U + (1 - np.cos(theta)) * (U @ U)
 
