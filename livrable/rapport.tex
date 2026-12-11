@@ -20,11 +20,14 @@
 
 % --- Figures et tableaux ---
 \usepackage{graphicx}
-\graphicspath{{../kinematics/forward_kinematics/figures/}}
+\graphicspath{{figures/}{../kinematics/forward_kinematics/figures/}}
 \usepackage{booktabs}
+\usepackage{array}
 \usepackage{caption}
 \usepackage{subcaption}
 \usepackage{float}
+\usepackage{tikz}
+\usetikzlibrary{babel, arrows.meta, calc, patterns, positioning}
 
 % --- Liens et bibliographie ---
 \usepackage[colorlinks=true, linkcolor=blue!60!black, citecolor=teal!70!black, urlcolor=blue!70!black]{hyperref}
@@ -80,19 +83,262 @@ Le spectre de la robotique couvrant un large ensemble de disciplines, ce documen
 
 L'essor rapide des modèles d'intelligence artificielle générative transforme en profondeur les pratiques d'ingénierie et de recherche. Ignorer ces outils dans un projet technique contemporain serait peu réaliste. Toutefois, l'assimilation rigoureuse des concepts mathématiques et algorithmiques exige une implémentation directe par le concepteur, sans délégation de la logique fondamentale.
 
-Afin de concilier efficacité méthodologique et maîtrise théorique, un protocole strict d'usage de l'IA a été formalisé dès l'initialisation du projet via un fichier de directives (\texttt{AGENTS.md}). Ce cadre interdit à l'assistant toute génération, complétion ou correction du code coeur. Ceci inclue : les modèles cinématiques, la formulation des Jacobiennes, les boucles de commande, les fonctions de récompense et les architectures d'apprentissage. L'outil est ainsi restreint à un rôle de tuteur technique : validation des formulations mathématiques, revue critique du code produit, détection d'instabilités numériques et clarification ponctuelle de l'API du simulateur. La génération de code demeure exceptionnellement tolérée pour les couches purement périphériques (visualisation, journalisation, outillage), garantissant que l'intégralité des algorithmes étudiés reste conçue, implémentée et déboguée de manière autonome.
+Afin de concilier efficacité méthodologique et maîtrise théorique, un protocole strict d'usage de l'IA a été formalisé dès l'initialisation du projet via un fichier de directives (\texttt{AGENTS.md}). Ce cadre interdit à l'assistant toute génération, complétion ou correction du code coeur. Ceci inclue : les modèles cinématiques, la formulation des Jacobiennes, les boucles de commande, les fonctions de récompense et les architectures d'apprentissage. L'outil est ainsi restreint à un rôle de tuteur technique : validation des formulations mathématiques, revue critique du code produit, détection d'instabilités numériques et clarification ponctuelle de l'API du simulateur. La génération de code demeure exceptionnellement tolérée pour les couches purement périphériques (visualisation, journalisation, outillage), garantissant que l'intégralité des algorithmes étudiés reste conçue, implémentée et déboguée de manière autonome. \newpage
 
 % =============================================================================
-\section{Plateforme experimentale}
+\section{Plateforme expérimentale}\label{sec:plateforme}
 % =============================================================================
 
-\subsection{Le bras manipulateur SO-101 et son modèle MuJoCo}
-Le robot étudié est le bras manipulateur 5 degrés de liberté \textbf{SO-101} (actionné par 5 servomoteurs rotoïdes \texttt{STS3215} : \texttt{shoulder\_pan}, \texttt{shoulder\_lift}, \texttt{elbow\_flex}, \texttt{wrist\_flex}, \texttt{wrist\_roll}, complétés par un actionneur de préhension \texttt{gripper} non inclus dans la chaîne cinématique du poignet). La pose de l'effecteur est définie par le repère \texttt{gripperframe}, exprimé dans le repère monde de la scène MuJoCo.
+Cette section présente le cadre expérimental virtuel sur lequel reposent l'ensemble des développements de commande classique et d'apprentissage moteur du rapport. Nous justifions d'abord le choix du moteur physique MuJoCo, décrivons à un niveau conceptuel la modélisation du bras manipulateur \textbf{SO-101} et de sa scène, puis établissons son architecture cinématique (repères, schéma cinématique normalisé et caractérisation des liaisons pivot).
 
-\todo{Ajouter un schéma ou une capture de la scène MuJoCo et un tableau synthétique des butées articulaires.}
+\subsection{Présentation et justification du simulateur MuJoCo}\label{subsec:mujoco}
+
+\textbf{MuJoCo} (\emph{Multi-Joint dynamics with Contact})~\cite{todorov2012mujoco} est un moteur physique temps réel initialement développé pour la commande optimale, la biomécanique et la robotique poly-articulée, puis repris par Google DeepMind (2021) et diffusé en logiciel libre sous licence Apache~2.0 (2022). Contrairement aux moteurs physiques généralistes conçus pour le jeu vidéo ou l'animation — qui privilégient la vraisemblance visuelle au détriment de la cohérence mécanique —, MuJoCo est spécifiquement conçu pour reproduire fidèlement la dynamique des chaînes articulées soumises à des contacts unilatéraux, des frottements et des actionneurs bornés, tout en garantissant une régularité numérique compatible avec l'optimisation et le contrôle.
+
+Trois propriétés structurelles fondent sa pertinence scientifique pour la présente étude :
+\begin{itemize}
+  \item \textbf{Formulation en coordonnées généralisées :} la cinématique d'un manipulateur en chaîne ouverte est représentée en coordonnées minimales (angles articulaires), ce qui supprime par construction toute dérive des liaisons mécaniques et fournit un accès direct et exact aux grandeurs différentielles de référence (cinématique directe, Jacobiennes géométriques, dynamique inverse et vecteur de biais gravité/Coriolis).
+  \item \textbf{Traitement convexe des contacts et contraintes :} les contacts, butées articulaires et frottements secs sont formulés comme un problème d'optimisation convexe régularisé, assurant l'unicité des efforts calculés et une stabilité temporelle robuste dans les tâches de préhension.
+  \item \textbf{Efficacité CPU et passage à l'échelle GPU :} son noyau compilé en~C exécute plusieurs milliers de pas de simulation par seconde sur processeur pour un manipulateur 5~DDL, tandis que ses déclinaisons accélérées (\emph{MuJoCo XLA / MJX} et \emph{MuJoCo Playground}~\cite{zakka2025mujoco}) autorisent la parallélisation massive d'environnements sur GPU/TPU pour l'apprentissage par renforcement et la randomisation de domaine (\emph{sim-to-real}).
+\end{itemize}
+
+Aujourd'hui, MuJoCo constitue un standard de fait dans la recherche en robotique : il sert de socle aux bancs d'évaluation de commande continue (\emph{Gymnasium}, \emph{DeepMind Control Suite}), aux bibliothèques modernes de commande différentielle (telles que \texttt{mink}) ainsi qu'aux chaînes d'apprentissage par renforcement et d'imitation. Son adoption garantit ainsi la continuité méthodologique sur une plateforme unique, de la validation à la précision machine des briques de contrôle classique implémentées \emph{from scratch} (sections~\ref{sec:fk} à~5) jusqu'aux politiques apprises et leur transfert sur matériel réel (sections~6 à~8).
+
+\subsection{Modélisation du bras SO-101 dans la scène MuJoCo}\label{subsec:modele_so101}
+
+Le manipulateur étudié est le bras open-source \textbf{SO-101}, issu de l'écosystème \emph{LeRobot} / \emph{TheRobotStudio}. Sa représentation numérique (\texttt{so101\_new\_calib.xml}, générée depuis la CAO Onshape officielle via \texttt{onshape-to-robot}) est incluse sans modification dans le fichier de scène expérimental (\texttt{scene.xml}).
+
+D'un point de vue conceptuel, la modélisation dans MuJoCo repose sur trois couches complémentaires :
+\begin{enumerate}
+  \item \textbf{Description géométrique 3D et propriétés inertielles :} le modèle est défini au format déclaratif \textbf{MJCF}, structuré en arbre hiérarchique parent--enfant de corps rigides. Chaque segment associe des maillages tridimensionnels surfaciques au format \texttt{.stl} (13~pièces distinctes couvrant la structure imprimée en~3D et les servomoteurs \texttt{STS3215}) — avec séparation entre géométries purement visuelles et volumes de collision — à ses grandeurs inertielles (masse, centre de masse et tenseur d'inertie, pour une masse totale du bras de \SI{0.632}{\kilogram}).
+  \item \textbf{Environnement et actionnement :} le bras est rigidement fixé sur un plateau de travail horizontal ($\SI{0.80}{\meter} \times \SI{1.20}{\meter}$ dont la face supérieure définit le plan $z = 0$). Une cible sphérique rouge de rayon $\SI{15}{\milli\meter}$, déclarée comme corps cinématique (\emph{mocap}) dépourvu de collision, matérialise les points de consigne cartésiens sans perturber la dynamique du bras. Les six liaisons sont pilotées par des actionneurs de position modélisant les servomoteurs \texttt{STS3215} (asservissement interne proportionnel--dérivé à couple saturé à $\pm\SI{3.35}{\newton\meter}$, assorti d'un amortissement visqueux, d'un frottement sec et d'une inertie rotorique réfléchie).
+  \item \textbf{Équations dynamiques et résolution numérique :} l'évolution mécanique du bras est régie par les équations de la dynamique des systèmes multicorps articulés (formulation d'Euler--Lagrange en coordonnées généralisées), reliant les accélérations articulaires aux couples moteurs, à la gravité ($g = \SI{9.81}{\meter\per\second\squared}$ selon $-\hat{\vect{z}}_w$), aux effets inertiels non linéaires (Coriolis et centrifuges) ainsi qu'aux efforts de liaison et de contact. En raison de ces couplages non linéaires et des contraintes unilatérales (butées, contacts), le système ne possède pas de solution analytique fermée et est résolu numériquement à pas de temps discret fixe ($\Delta t = \SI{2}{\milli\second}$, soit une fréquence physique de \SI{500}{\hertz}). À chaque itération, les forces de contrainte sont calculées par un solveur itératif d'optimisation convexe (méthode de Newton), puis l'état articulaire est propagé dans le temps par intégration numérique semi-implicite d'Euler.
+\end{enumerate}
+
+La figure~\ref{fig:scene_mujoco} illustre la scène simulée dans la configuration initiale de repos (\texttt{home}, bras replié et pince fermée). Afin de préserver la lisibilité du corps principal autour de la modélisation cinématique et du contrôle, la description technique exhaustive du fichier MJCF, le paramétrage dynamique détaillé des servomoteurs \texttt{STS3215} ainsi que la formulation mathématique complète du pipeline interne de MuJoCo sont reportés en Annexe~\ref{annexe:mujoco}.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.86\linewidth]{scene.png}
+  \caption{Vue de la scène expérimentale MuJoCo (\texttt{so101\_scene}) dans la configuration de repos \texttt{home} ($\vect{q} = [0,\, -1{,}57,\, 1{,}57,\, 0{,}8,\, 0]^\top\,\si{\radian}$, pince fermée). Le bras SO-101 est encastré sur le plateau de travail ($z = 0$) face à la cible sphérique \emph{mocap} rouge. L'interface affiche en temps réel la position cartésienne de \texttt{gripperframe} ($\SI{0.197}{\meter},\, \SI{0.000}{\meter},\, \SI{0.030}{\meter}$), sa distance à la cible ainsi que les états et consignes articulaires.}
+  \label{fig:scene_mujoco}
+\end{figure}
+
+\subsection{Architecture cinématique, repères et liaisons du SO-101}\label{subsec:cinematique_so101}
+
+D'un point de vue cinématique, le SO-101 est un manipulateur sériel en chaîne ouverte à architecture \textbf{5R} : cinq liaisons pivot (articulations rotoïdes à 1~DDL, type \texttt{hinge} sous MuJoCo) relient successivement le bâti fixe \texttt{base} aux segments \texttt{shoulder}, \texttt{upper\_arm}, \texttt{lower\_arm}, \texttt{wrist} et \texttt{gripper}. Une sixième liaison pivot (\texttt{gripper}) commande uniquement l'ouverture de la mâchoire mobile (\texttt{moving\_jaw\_so101\_v1}) et n'a aucune influence sur la pose de l'effecteur. Le bras dispose donc de $n = 5$ degrés de liberté articulaires $\vect{q} = (q_1, q_2, q_3, q_4, q_5)^\top \in \R^5$ pour piloter une pose dans $\SE$ (dimension~6) : il est structurellement \emph{sous-actionné} d'un degré de liberté en orientation, le lacet de l'outil demeurant couplé à l'azimut de la position cible via la première articulation.
+
+\paragraph{Définition et hiérarchie des repères.}
+Une formulation rigoureuse de la cinématique directe et différentielle impose de distinguer clairement quatre niveaux de repères orthonormés directs :
+\begin{itemize}
+  \item \textbf{Repère monde $\mathcal{R}_w = (O_w;\, \hat{\vect{x}}_w, \hat{\vect{y}}_w, \hat{\vect{z}}_w)$ :} repère inertiel de référence de la scène MuJoCo. Son origine $O_w$ est située sur le plan supérieur de la table ($z = 0$) à l'aplomb de la base du robot ; $\hat{\vect{x}}_w$ pointe vers l'avant du bras, $\hat{\vect{y}}_w$ vers sa gauche et $\hat{\vect{z}}_w$ vers le haut (opposé à la gravité). Toutes les coordonnées opérationnelles et cibles sont exprimées dans $\mathcal{R}_w$.
+  \item \textbf{Repère base $\mathcal{R}_b$ (\texttt{baseframe}) :} site rigidement lié au corps \texttt{base}. Le corps \texttt{base} étant encastré à l'origine du monde sans rotation, $\mathcal{R}_b$ coïncide ici avec $\mathcal{R}_w$ ($\mat{T}_b^w = \mat{I}_4$). Maintenir cette distinction conceptuelle demeure néanmoins indispensable en robotique : un déplacement du bras sur un banc physique ne modifierait que la transformation rigide d'implantation $\mat{T}_b^w$, en laissant invariante la cinématique interne du robot.
+  \item \textbf{Repères locaux de corps et convention articulaire (\texttt{new\_calib}) :} dans le modèle MJCF, chaque liaison pivot $J_i$ s'effectue autour de l'axe local $\hat{\vect{z}}_{\text{local}} = (0, 0, 1)^\top$ du corps enfant, dont la pose relative fixe par rapport au corps parent (encodée par un vecteur position et un quaternion unitaire $(w, x, y, z)$) détermine l'orientation effective de l'axe de rotation $\hat{\vect{z}}_i$ dans $\mathcal{R}_w$. Selon la convention \texttt{new\_calib} (alignée sur \emph{LeRobot}), le zéro articulaire ($q_i = 0$) est centré sur la course utile de chaque articulation du bras. Deux particularités géométriques importantes apparaissent à la configuration de référence $\vect{q} = \vect{0}$ :
+  \begin{enumerate}
+    \item l'axe de \texttt{shoulder\_pan} est orienté vers le bas ($\hat{\vect{z}}_1 = -\hat{\vect{z}}_w$), si bien que par la règle de la main droite une rotation $q_1 > 0$ entraîne le bras dans le sens horaire vu de dessus (vers $y_w < 0$) ;
+    \item les trois axes de tangage (\texttt{shoulder\_lift}, \texttt{elbow\_flex}, \texttt{wrist\_flex}) sont parallèles selon $+\hat{\vect{y}}_w$, mais déportés latéralement hors du plan médian à $y_w = \SI{-18.28}{\milli\meter}$ en raison de l'encombrement des servomoteurs, avant un retour quasi dans le plan médian ($y_w = \SI{-0.18}{\milli\meter}$) sur l'axe longitudinal de roulis $\hat{\vect{z}}_5 = -\hat{\vect{x}}_w$ (\texttt{wrist\_roll}).
+  \end{enumerate}
+  \item \textbf{Repère effecteur $\mathcal{R}_{\text{ee}}$ (\texttt{gripperframe}) :} site attaché au corps \texttt{gripper}, situé entre les mors au point de préhension utile, soit à $\SI{98.45}{\milli\meter}$ en aval de \texttt{wrist\_roll} ($\vect{p}_{\text{ee}}(\vect{0}) = (391{,}4;\, 0{,}0;\, 226{,}5)^\top\,\si{\milli\meter}$ dans $\mathcal{R}_w$). À $\vect{q} = \vect{0}$, son axe d'approche $\hat{\vect{x}}_{\text{ee}}$ coïncide avec $+\hat{\vect{x}}_w$, tandis que $(\hat{\vect{y}}_{\text{ee}}, \hat{\vect{z}}_{\text{ee}})$ présente une inclinaison structurale constante de \SI{2.79}{\degree} autour de $\hat{\vect{x}}_w$ issue du calage CAO du corps \texttt{gripper}.
+\end{itemize}
+
+Ces repères intrinsèques issus de la CAO constituent la référence absolue à partir de laquelle les repères conventionnels de Denavit--Hartenberg modifiée $\{0\},\dots,\{5\}$ seront construits analytiquement à la section~\ref{sec:fk}. Les déports latéraux ($\SI{-18.28}{\milli\meter}$) et angulaires entre axes successifs visibles sur le schéma cinématique (figure~\ref{fig:schema_cinematique}) expliquent directement la présence de paramètres $(a_{i-1}, d_i, \theta_{i,\text{offset}})$ non triviaux dans la table DH du manipulateur.
+
+\begin{figure}[H]
+  \centering
+  \resizebox{\linewidth}{!}{%
+  \begin{tikzpicture}[
+    >=Stealth,
+    font=\small,
+    % Projection cavalière directe : +x droite, +z haut, +y dans le plan (haut-droite)
+    % Échelle : 100 mm -> 3.3 cm en (x,z), légèrement dilatée en y pour la lisibilité du déport de -18.3 mm
+    x={(0.033cm, 0cm)},
+    y={(0.028cm, 0.020cm)},
+    z={(0cm, 0.033cm)},
+    link/.style={line width=2.0pt, draw=blue!55!black, line cap=round, line join=round},
+    linkaux/.style={line width=1.1pt, draw=gray!65, dashed},
+    axisz/.style={->, line width=1.05pt, draw=red!75!black},
+    rotarc/.style={->, line width=0.9pt, draw=orange!80!black},
+    dim/.style={<->, line width=0.55pt, draw=black!65, >=Latex},
+    cyl/.style={fill=white, draw=blue!55!black, line width=0.95pt}
+  ]
+
+    % --- Coordonnées exactes à q = 0 (en mm) ---
+    \coordinate (Ow)   at (0, 0, 0);
+    \coordinate (J1b)  at (38.8, 0, 0);
+    \coordinate (J1)   at (38.8, 0, 62.4);
+    \coordinate (J1t)  at (38.8, 0, 116.6);
+    \coordinate (J2m)  at (69.2, 0, 116.6);
+    \coordinate (J2)   at (69.2, -18.3, 116.6);
+    \coordinate (J3)   at (97.2, -18.3, 229.2);
+    \coordinate (J4)   at (232.1, -18.3, 234.4);
+    \coordinate (J4m)  at (232.1, -0.2, 234.4);
+    \coordinate (J5)   at (293.2, -0.2, 234.4);
+    \coordinate (EEb)  at (345.0, 0, 234.4);
+    \coordinate (EE)   at (391.4, 0, 226.5);
+
+    % --- Bâti (plan de la table z = 0) ---
+    \fill[pattern=north east lines, pattern color=gray!45] (-30, 0, -14) -- (80, 0, -14) -- (80, 0, 0) -- (-30, 0, 0) -- cycle;
+    \draw[line width=1.1pt, black!80] (-30, 0, 0) -- (80, 0, 0);
+    \node[below, font=\scriptsize, text=black!75] at (25, 0, -16) {Bâti (\texttt{base}, plan $z=0$)};
+
+    % --- Repère monde R_w = baseframe ---
+    \draw[->, line width=1.15pt, red!75!black]   (Ow) -- (45, 0, 0)   node[below right=-1pt, font=\scriptsize] {$\hat{\vect{x}}_w$};
+    \draw[->, line width=1.15pt, green!55!black] (Ow) -- (0, 26, 0)   node[above=1pt, font=\scriptsize] {$\hat{\vect{y}}_w$};
+    \draw[->, line width=1.15pt, blue!75!black]  (Ow) -- (0, 0, 48)   node[left=1pt, font=\scriptsize] {$\hat{\vect{z}}_w$};
+    \fill[black] (Ow) circle (1.8pt);
+    \node[above left=2pt, font=\scriptsize, align=right] at (Ow) {$\mathcal{R}_w \equiv \mathcal{R}_b$\\[-2pt](\texttt{baseframe})};
+
+    % --- Chaîne des segments rigides ---
+    % Base -> J1
+    \draw[link] (Ow) -- (J1b) -- (J1);
+    % J1 -> J2 (montre le déport longitudinal et latéral y = -18.3 mm)
+    \draw[link] (J1) -- (J1t) -- (J2m) -- (J2);
+    % J2 -> J3 (upper_arm, 116.0 mm)
+    \draw[link] (J2) -- (J3);
+    % J3 -> J4 (lower_arm, 135.0 mm)
+    \draw[link] (J3) -- (J4);
+    % J4 -> J5 (wrist, retour vers y = -0.2 mm)
+    \draw[link] (J4) -- (J4m) -- (J5);
+    % J5 -> EE (gripper)
+    \draw[link] (J5) -- (EEb) -- (345.0, 0, 226.5) -- (EE);
+
+    % --- Représentation stylisée de la pince (mors fixe + mors mobile J_g en gris) ---
+    \draw[line width=1.3pt, blue!55!black] (352, 0, 234.4) -- (368, 0, 220) -- (392, 0, 220);
+    \draw[line width=1.1pt, gray!75, densely dashed] (352, 0, 234.4) -- (366, 0, 246) -- (392, 0, 240);
+    \draw[fill=gray!15, draw=gray!75, line width=0.8pt] (352, 0, 234.4) circle (2.2pt);
+    \draw[gray!65, line width=0.55pt, densely dotted] (352, 0, 230) -- (340, 0, 188);
+    \node[below, font=\scriptsize, text=gray!70!black, align=center] at (336, 0, 188) {$J_g$ (\texttt{gripper})\\[-2pt]\tiny hors chaîne 5~DDL};
+
+    % --- Liaison J1 : shoulder_pan (cylindre vertical, axe -z_w) ---
+    \begin{scope}[shift={(J1)}]
+      \draw[cyl] (-0.24cm, -0.40cm) rectangle (0.24cm, 0.40cm);
+      \draw[axisz] (0, 0.46cm) -- (0, -1.02cm) node[pos=0.92, right=3pt, font=\scriptsize] {$\hat{\vect{z}}_1 = -\hat{\vect{z}}_w$};
+      % Rotation positive q1 : horaire vue de dessus -> flèche droite vers gauche devant le cylindre
+      \draw[rotarc] (0.36cm, -0.10cm) arc (-20:-160:0.38cm and 0.14cm);
+      \node[right=4pt, font=\scriptsize, align=left] at (0.28cm, 0.05cm) {$J_1$ (\texttt{shoulder\_pan})\\[-2pt]\textcolor{orange!80!black}{$q_1 > 0$}};
+    \end{scope}
+
+    % --- Cylindres orientés selon +y_w (tangage : J2, J3, J4) ---
+    \foreach \pt in {J2, J3, J4}{
+      \begin{scope}[shift={(\pt)}]
+        \fill[white, draw=blue!55!black, line width=0.95pt]
+          (-0.24cm, -0.17cm) ++(-0.12cm, 0.17cm) -- ++(0.48cm, 0.34cm)
+          -- ++(0.24cm, -0.34cm) -- ++(-0.48cm, -0.34cm) -- cycle;
+        \fill[blue!10, draw=blue!55!black, line width=0.95pt]
+          (-0.24cm, -0.17cm) circle [x radius=0.14cm, y radius=0.20cm, rotate=35.5];
+        % Axe +z_i = +y_w sortant vers le fond haut-droite
+        \draw[axisz] (0.24cm, 0.17cm) -- (0.76cm, 0.54cm);
+        % Flèche de rotation positive (sens horaire dans le plan x-z)
+        \draw[rotarc] (-0.54cm, 0.06cm) arc (145:35:0.36cm);
+      \end{scope}
+    }
+    % Étiquettes des liaisons, axes z2, z3, z4 et q2, q3, q4 (placées sans chevauchement)
+    \node[below right=4pt and 8pt, font=\scriptsize, align=left]  at (J2) {$J_2$ (\texttt{shoulder\_lift})};
+    \node[above left=10pt and 4pt, font=\scriptsize, align=right] at (J3) {$J_3$ (\texttt{elbow\_flex})};
+    \node[above left=10pt and -6pt, font=\scriptsize, align=center] at (J4) {$J_4$ (\texttt{wrist\_flex})};
+    \node[right=1pt, font=\scriptsize, text=red!75!black] at ($(J2)+(0.74cm,0.54cm)$) {$\hat{\vect{z}}_2 = +\hat{\vect{y}}_w$};
+    \node[right=1pt, font=\scriptsize, text=red!75!black] at ($(J3)+(0.74cm,0.54cm)$) {$\hat{\vect{z}}_3 = +\hat{\vect{y}}_w$};
+    \node[above=1pt, font=\scriptsize, text=red!75!black] at ($(J4)+(0.74cm,0.56cm)$) {$\hat{\vect{z}}_4 = +\hat{\vect{y}}_w$};
+    \node[font=\scriptsize, text=orange!80!black] at ($(J2)+(-0.68cm,0.28cm)$) {$q_2$};
+    \node[font=\scriptsize, text=orange!80!black] at ($(J3)+(-0.58cm,0.34cm)$) {$q_3$};
+    \node[font=\scriptsize, text=orange!80!black] at ($(J4)+(-0.56cm,0.34cm)$) {$q_4$};
+
+    % --- Liaison J5 : wrist_roll (cylindre horizontal selon x_w, axe -x_w) ---
+    \begin{scope}[shift={(J5)}]
+      \draw[cyl] (-0.40cm, -0.22cm) rectangle (0.40cm, 0.22cm);
+      \draw[axisz] (-0.42cm, 0) -- (-1.05cm, 0);
+      \node[below=1pt, font=\scriptsize, text=red!75!black] at (-0.82cm, -0.18cm) {$\hat{\vect{z}}_5 = -\hat{\vect{x}}_w$};
+      % Rotation positive q5 autour de -x_w (face avant montante par règle de la main droite)
+      \draw[rotarc] (0.14cm, -0.34cm) arc (-70:70:0.15cm and 0.34cm);
+      \node[above=5pt, font=\scriptsize, align=center] at (0.05cm, 0.28cm) {$J_5$ (\texttt{wrist\_roll})};
+      \node[below=1pt, font=\scriptsize, text=orange!80!black] at (0.34cm, -0.26cm) {$q_5$};
+    \end{scope}
+
+    % --- Repère effecteur R_ee (gripperframe) ---
+    \fill[black] (EE) circle (2.0pt);
+    \draw[->, line width=1.1pt, red!75!black]   (EE) -- ++(44, 0, 0)  node[right, font=\scriptsize] {$\hat{\vect{x}}_{\text{ee}}$};
+    \draw[->, line width=1.1pt, green!55!black] (EE) -- ++(0, 34, 2)  node[above right=-2pt, font=\scriptsize] {$\hat{\vect{y}}_{\text{ee}}$};
+    \draw[->, line width=1.1pt, blue!75!black]  (EE) -- ++(0, -2, 44) node[above, font=\scriptsize] {$\hat{\vect{z}}_{\text{ee}}$};
+    \node[below=5pt, font=\scriptsize, align=center] at (EE) {$\mathcal{R}_{\text{ee}}$\\[-2pt](\texttt{gripperframe})};
+
+    % --- Cotes géométriques principales (entraxes) ---
+    \draw[dim] ($(J2)+(-1.12cm,0.18cm)$) -- ($(J3)+(-1.12cm,-0.02cm)$)
+      node[midway, left=2pt, font=\scriptsize, text=black!75, align=right] {$\SI{116.0}{\milli\meter}$\\[-2pt]\tiny (\texttt{upper\_arm})};
+    \draw[dim] ($(J3)+(0.10cm,-0.78cm)$) -- ($(J4)+(-0.10cm,-0.78cm)$)
+      node[midway, below=1pt, font=\scriptsize, text=black!75] {$\SI{135.0}{\milli\meter}$ (\texttt{lower\_arm})};
+
+    % --- Encart : Vue de dessus dans le plan (x_w, y_w) pour illustrer le déport latéral ---
+    \begin{scope}[shift={(5.45cm, -0.10cm)}, x={(0.0195cm, 0cm)}, y={(0cm, 0.042cm)}]
+      % Cadre de l'encart
+      \fill[gray!5, rounded corners=2pt] (-35, -36) rectangle (435, 42);
+      \draw[gray!55, rounded corners=2pt, line width=0.6pt] (-35, -36) rectangle (435, 42);
+      \node[anchor=north west, font=\scriptsize\bfseries, text=black!80] at (-26, 39) {Vue de dessus — plan $(x_w, y_w)$};
+      % Repère miniature placé proprement en haut à droite
+      \draw[->, red!75!black, line width=0.8pt]   (350, 18) -- (402, 18) node[right=-1pt, font=\tiny] {$\hat{\vect{x}}_w$};
+      \draw[->, green!55!black, line width=0.8pt] (350, 18) -- (350, 35) node[right=0pt, font=\tiny] {$\hat{\vect{y}}_w$};
+      % Ligne médiane y = 0
+      \draw[gray!50, densely dotted] (-15, 0) -- (415, 0);
+      \node[anchor=south east, font=\tiny, text=gray!70!black] at (425, 1) {$y_w = 0$};
+      % Chaîne projetée dans (x_w, y_w)
+      \draw[line width=1.4pt, blue!55!black]
+        (0, 0) -- (38.8, 0) -- (69.2, -18.3) -- (97.2, -18.3) -- (232.1, -18.3) -- (293.2, -0.2) -- (391.4, 0);
+      % Points clés
+      \fill[black] (0, 0) circle (1.4pt) node[below=2pt, font=\tiny] {$O_w$};
+      % J1 avec symbole croix (axe -z_w rentrant) et sens horaire q1
+      \fill[white, draw=red!75!black, line width=0.7pt] (38.8, 0) circle (2.6pt);
+      \draw[red!75!black, line width=0.6pt] (38.8, 0) ++(-1.6pt,-1.6pt) -- ++(3.2pt,3.2pt) ++(-3.2pt,0) -- ++(3.2pt,-3.2pt);
+      \draw[->, orange!80!black, line width=0.7pt] (38.8, 0) ++(5.5pt, 2.5pt) arc (25:-70:5.8pt);
+      \node[above=4pt, font=\tiny] at (38.8, 3) {$J_1$ ($\hat{\vect{z}}_1\!\otimes$)};
+      % J2, J3, J4 sur y = -18.3 avec petites flèches +y_w
+      \foreach \x/\lbl in {69.2/$J_2$, 97.2/$J_3$, 232.1/$J_4$}{
+        \fill[blue!55!black] (\x, -18.3) circle (1.6pt);
+        \draw[->, red!75!black, line width=0.65pt] (\x, -18.3) -- (\x, -7.5);
+        \node[below=2pt, font=\tiny] at (\x, -19.5) {\lbl};
+      }
+      % J5 et EE
+      \fill[blue!55!black] (293.2, -0.2) circle (1.6pt);
+      \draw[->, red!75!black, line width=0.7pt] (293.2, -0.2) -- (258, -0.2);
+      \node[above=2pt, font=\tiny] at (293.2, 2) {$J_5$};
+      \fill[black] (391.4, 0) circle (1.6pt) node[below=2pt, font=\tiny] {$\mathcal{R}_{\text{ee}}$};
+      % Cote du déport latéral -18.3 mm
+      \draw[dim] (165, 0) -- (165, -18.3) node[midway, right=2pt, font=\tiny, text=black!80] {$\SI{18.3}{\milli\meter}$};
+    \end{scope}
+
+  \end{tikzpicture}%
+  }
+  \caption{Schéma cinématique normalisé du bras SO-101 à la configuration de référence $\vect{q} = \vect{0}$ (projection cavalière directe avec encart en vue de dessus). Les cinq liaisons pivot de la chaîne cinématique ($J_1$ à $J_5$) sont représentées avec leurs axes de rotation exacts $\hat{\vect{z}}_i$ (rouge) et le sens positif de $q_i$ selon la règle de la main droite (orange). L'encart en vue de dessus met en évidence le déport latéral de \SI{-18.3}{\milli\meter} du plan de tangage $(J_2, J_3, J_4)$ ainsi que le sens horaire de $q_1 > 0$ ($\hat{\vect{z}}_1 = -\hat{\vect{z}}_w$).}
+  \label{fig:schema_cinematique}
+\end{figure}
+
+Le tableau~\ref{tab:joints_so101} synthétise les caractéristiques géométriques et fonctionnelles de l'ensemble des liaisons pivot extraites du modèle \texttt{so101\_new\_calib.xml} à $\vect{q} = \vect{0}$.
+
+\begin{table}[H]
+  \centering
+  \caption{Synthèse des liaisons pivot du bras SO-101 extraites du modèle MuJoCo (\texttt{so101\_new\_calib.xml}) à la configuration de référence $\vect{q} = \vect{0}$. Toutes les liaisons sont rotoïdes (1~DDL) et actionnées par des servomoteurs \texttt{STS3215} (couple saturé à $\pm\SI{3.35}{\newton\meter}$).}
+  \label{tab:joints_so101}
+  \scriptsize
+  \setlength{\tabcolsep}{3.5pt}
+  \resizebox{\linewidth}{!}{%
+  \begin{tabular}{@{}cllccrr@{}}
+    \toprule
+    $i$ & Articulation (MJCF) & Corps reliés & Axe $\hat{\vect{z}}_i$ ($\mathcal{R}_w$) & Ancrage $\vect{p}_i$ (\si{\milli\meter}) & Butées (\si{\radian}) & Butées (\si{\degree}) \\
+    \midrule
+    1 & \texttt{shoulder\_pan}  & \texttt{base}$\to$\texttt{shoulder}       & $(0,0,-1)^\top$  & $(38{,}8;\, 0{,}0;\, 62{,}4)$    & $\pm 1{,}920$           & $\pm 110{,}0$ \\
+    2 & \texttt{shoulder\_lift} & \texttt{shoulder}$\to$\texttt{upper\_arm} & $(0,+1,0)^\top$  & $(69{,}2;\, -18{,}3;\, 116{,}6)$ & $\pm 1{,}745$           & $\pm 100{,}0$ \\
+    3 & \texttt{elbow\_flex}    & \texttt{upper\_arm}$\to$\texttt{lower\_arm} & $(0,+1,0)^\top$ & $(97{,}2;\, -18{,}3;\, 229{,}2)$ & $\pm 1{,}690$          & $\pm 96{,}8$ \\
+    4 & \texttt{wrist\_flex}    & \texttt{lower\_arm}$\to$\texttt{wrist}    & $(0,+1,0)^\top$  & $(232{,}1;\, -18{,}3;\, 234{,}4)$ & $\pm 1{,}658$          & $\pm 95{,}0$ \\
+    5 & \texttt{wrist\_roll}    & \texttt{wrist}$\to$\texttt{gripper}       & $(-1,0,0)^\top$  & $(293{,}2;\, -0{,}2;\, 234{,}4)$ & $[-2{,}744,\, +2{,}841]$ & $[-157{,}2,\, +162{,}8]$ \\
+    \midrule
+    $g$ & \texttt{gripper}$^\dagger$ & \texttt{gripper}$\to$\texttt{moving\_jaw} & $(0,-0{,}999,-0{,}049)^\top$ & $(316{,}6;\, +17{,}6;\, 255{,}5)$ & $[-0{,}175,\, +1{,}745]$ & $[-10{,}0,\, +100{,}0]$ \\
+    \bottomrule
+  \end{tabular}%
+  }
+  \vspace{2pt}
+  \par\raggedright\scriptsize $^\dagger$Liaison de préhension (ouverture/fermeture de la mâchoire mobile \texttt{moving\_jaw\_so101\_v1}) exclue de la chaîne cinématique 5~DDL conduisant à \texttt{gripperframe}.
+\end{table}
 
 % =============================================================================
-\section{Cinématique directe}
+\section{Cinématique directe}\label{sec:fk}
 % =============================================================================
 
 \subsection{Paramétrisation de Denavit--Hartenberg modifiée}
@@ -212,8 +458,194 @@ Le modèle cinématique est validé sur $N = 10\,000$ configurations tirées uni
 % =============================================================================
 
 % =============================================================================
-\section*{Annexes}
+\appendix
+\section[Modèle SO-101 et MuJoCo]{Modélisation détaillée du SO-101 et fonctionnement interne de MuJoCo}\label{annexe:mujoco}
 % =============================================================================
+
+Cette annexe rassemble les spécifications techniques du modèle MJCF du bras \textbf{SO-101}, les paramètres inertiels et d'actionnement des servomoteurs \texttt{STS3215}, ainsi que la formulation mathématique et algorithmique du moteur physique MuJoCo (version~4.0.0 utilisée dans ce dépôt). L'ensemble des grandeurs numériques rapportées ci-dessous est extrait directement de la compilation des fichiers \texttt{assets/scene.xml} et \texttt{assets/so101/so101\_new\_calib.xml}.
+
+\subsection{Architecture des fichiers MJCF (\texttt{so101\_new\_calib.xml} et \texttt{scene.xml})}
+
+La description de l'environnement virtuel suit une séparation stricte entre le modèle intrinsèque du manipulateur et sa scène d'expérimentation :
+\begin{itemize}
+  \item \textbf{Modèle robot (\texttt{so101\_new\_calib.xml}) :} généré depuis la CAO Onshape officielle par \texttt{onshape-to-robot} et conservé sans modification locale afin de garantir la compatibilité avec la convention \texttt{new\_calib} de \emph{LeRobot}. Il définit les classes de propriétés par défaut (\texttt{so101\_new\_calib}, \texttt{sts3215}, ainsi qu'une classe \texttt{backlash} de $\pm\SI{0.5}{\degree}$ déclarée mais non instanciée sur les articulations actives), l'arbre cinématique des 7~corps rigides du bras, les 6~liaisons \texttt{hinge}, les sites \texttt{baseframe} et \texttt{gripperframe}, les 13~maillages \texttt{.stl} (\texttt{<asset>}) et les 6~actionneurs (\texttt{<actuator>}). La directive \texttt{<compiler angle="radian" autolimits="true"/>} impose le radian comme unité angulaire et active automatiquement les butées dès qu'un attribut \texttt{range} est renseigné ; toutes les orientations statiques utilisent la convention quaternion unitaire $(w, x, y, z)$.
+  \item \textbf{Scène expérimentale (\texttt{scene.xml}) :} inclut le modèle du robot via \texttt{<include>}, redirige la résolution des maillages (\texttt{meshdir="so101/assets"}), fixe le pas de temps physique à $\Delta t = \SI{2}{\milli\second}$ (\SI{500}{\hertz}) et ajoute trois éléments statiques ou cinématiques :
+  \begin{enumerate}
+    \item le sol \texttt{floor} (plan horizontal à $z = \SI{-0.75}{\meter}$) et le plateau de travail \texttt{table} (parallélépipède de demi-dimensions $(0{,}40;\, 0{,}60;\, 0{,}02)\,\si{\meter}$ centré en $(0{,}25;\, 0;\, -0{,}02)\,\si{\meter}$, soit une surface utile de $\SI{0.80}{\meter} \times \SI{1.20}{\meter}$ affleurant $z = 0$) ;
+    \item la cible \texttt{target}, déclarée comme corps \emph{mocap} (\texttt{mocap="true"}, sphère de rayon $\SI{15}{\milli\meter}$ avec \texttt{contype=0}, \texttt{conaffinity=0}), positionnable arbitrairement par \texttt{data.mocap\_pos} sans interaction dynamique avec le bras ;
+    \item l'état de référence \texttt{home} (\texttt{<key name="home">}), initialisant \texttt{qpos} et \texttt{ctrl} au vecteur $[0,\, -1{,}57,\, 1{,}57,\, 0{,}8,\, 0,\, 0]^\top\,\si{\radian}$.
+  \end{enumerate}
+\end{itemize}
+
+Après compilation dans \texttt{MjModel}, le système comporte $n_q = n_v = n_u = 6$ (coordonnées de position, vitesses généralisées et commandes), 9~corps (\texttt{world}, 7~segments du robot, \texttt{target}) et 33~géométries réparties comme suit : 17~maillages purement visuels (\texttt{group=2}, \texttt{contype=conaffinity=0}), 13~maillages de collision attachés aux 6~corps mobiles (\texttt{group=3}, \texttt{contype=conaffinity=1}, dont MuJoCo pré-calcule l'enveloppe convexe pour la détection de contacts) et 3~primitives de scène (\texttt{floor}, \texttt{table}, \texttt{target}). Le corps \texttt{base} est volontairement dépourvu de géométrie de collision afin d'éviter un contact permanent redondant avec le plateau \texttt{table}.
+
+\subsection{Paramètres inertiels des corps rigides}
+
+Chaque segment du SO-101 porte une balise \texttt{<inertial>} spécifiant sa masse $m_k$, la position locale de son centre de masse $\vect{c}_k$ dans le repère du corps et son tenseur d'inertie complet (\texttt{fullinertia}), que MuJoCo diagonalise à la compilation en moments principaux $(I_1, I_2, I_3)$ associés à un repère principal d'inertie. Le tableau~\ref{tab:inertie_so101} synthétise ces grandeurs.
+
+\begin{table}[H]
+  \centering
+  \caption{Paramètres inertiels des 7~corps rigides du manipulateur SO-101 extraits de \texttt{MjModel} (centre de masse $\vect{c}_k$ exprimé dans le repère local du corps ; moments principaux d'inertie $I_1 \ge I_2 \ge I_3$ dans le repère principal du corps).}
+  \label{tab:inertie_so101}
+  \scriptsize
+  \setlength{\tabcolsep}{4.5pt}
+  \begin{tabular}{@{}clrrccc@{}}
+    \toprule
+    $k$ & Corps (MJCF) & Parent & Masse $m_k$ (\si{\kilogram}) & Centre de masse $\vect{c}_k$ (\si{\milli\meter}) & $(I_1,\, I_2,\, I_3)$ ($10^{-6}\,\si{\kilogram\meter\squared}$) \\
+    \midrule
+    1 & \texttt{base}                & \texttt{world}      & $0{,}1470$ & $(+13{,}72;\, -0{,}05;\, +33{,}48)$  & $(136{,}1;\; 131{,}8;\; 113{,}2)$ \\
+    2 & \texttt{shoulder}            & \texttt{base}       & $0{,}1000$ & $(-30{,}76;\, -0{,}02;\, -25{,}27)$  & $(83{,}8;\; 81{,}0;\; 24{,}0)$ \\
+    3 & \texttt{upper\_arm}          & \texttt{shoulder}   & $0{,}1030$ & $(-89{,}85;\, -8{,}38;\, +18{,}41)$  & $(150{,}9;\; 142{,}5;\; 37{,}2)$ \\
+    4 & \texttt{lower\_arm}          & \texttt{upper\_arm} & $0{,}1040$ & $(-98{,}07;\, +3{,}24;\, +18{,}28)$  & $(160{,}3;\; 145{,}3;\; 28{,}3)$ \\
+    5 & \texttt{wrist}               & \texttt{lower\_arm} & $0{,}0790$ & $(-0{,}10;\, -38{,}61;\, +28{,}12)$  & $(36{,}8;\; 27{,}4;\; 18{,}9)$ \\
+    6 & \texttt{gripper}             & \texttt{wrist}      & $0{,}0870$ & $(+0{,}21;\, +0{,}25;\, -25{,}19)$   & $(43{,}4;\; 37{,}7;\; 24{,}3)$ \\
+    7 & \texttt{moving\_jaw\_so101\_v1} & \texttt{gripper} & $0{,}0120$ & $(-1{,}57;\, -30{,}02;\, +19{,}28)$  & $(6{,}6;\; 5{,}3;\; 1{,}9)$ \\
+    \midrule
+    \multicolumn{3}{@{}l}{\textbf{Masse totale du manipulateur}} & $\mathbf{0{,}6320}$ & \multicolumn{2}{l}{} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Une propriété dynamique notable ressort de la comparaison entre le tableau~\ref{tab:inertie_so101} et les paramètres articulaires ci-après : les moments d'inertie propres des segments imprimés en~3D sont de l'ordre de $10^{-5}$ à $1{,}6 \times 10^{-4}\,\si{\kilogram\meter\squared}$, tandis que l'inertie rotorique réfléchie (\texttt{armature}) vaut $a_i = \SI{0.028}{\kilogram\meter\squared}$ par axe — soit deux ordres de grandeur au-dessus. Cette dominance de l'inertie réfléchie, caractéristique des servomoteurs fortement réductés, améliore sensiblement le conditionnement numérique de la matrice d'inertie $\mat{M}(\vect{q})$ et atténue le couplage inertiel inter-axes en régime dynamique modéré.
+
+\subsection{Modèle dynamique des actionneurs \texttt{STS3215} et dissipations articulaires}
+
+Les six liaisons pivot partagent la classe \texttt{sts3215}, qui couple un actionneur de position proportionnel--dérivé (PD) saturé à trois mécanismes passifs articulaires :
+\begin{itemize}
+  \item \textbf{Loi de commande de l'actionneur (\texttt{<position>}) :} en interne, MuJoCo exprime l'effort généralisé d'un actionneur affine sous la forme $f_i = g_0 u_i + b_0 + b_1 q_i + b_2 \dot{q}_i$, borné par \texttt{forcerange}. Pour les paramètres compilés ($g_0 = k_p$, $b_0 = 0$, $b_1 = -k_p$, $b_2 = -k_v$), le couple moteur appliqué sur l'articulation $i$ s'écrit :
+  \begin{equation}\label{eq:sts3215_pd}
+    \tau_{\text{act}, i}(q_i, \dot{q}_i, u_i)
+    = \operatorname{clip}\!\Big(k_p\,(u_i - q_i) - k_v\,\dot{q}_i,\; -\tau_{\max},\; +\tau_{\max}\Big),
+  \end{equation}
+  où la consigne $u_i$ est saturée dans \texttt{ctrlrange} (confondu avec les butées articulaires $[q_{i,\min}, q_{i,\max}]$ du tableau~\ref{tab:joints_so101}), avec $k_p = \SI{998.22}{\newton\meter\per\radian}$, $k_v = \SI{2.731}{\newton\meter\second\per\radian}$ et $\tau_{\max} = \SI{3.35}{\newton\meter}$ (chaque déclaration dans \texttt{<actuator>} surchargeant la borne par défaut de $\pm\SI{2.94}{\newton\meter}$ définie dans la classe \texttt{sts3215}).
+  \item \textbf{Amortissement visqueux passif :} $\tau_{\text{damp}, i} = -b_i\,\dot{q}_i$ avec $b_i = \SI{0.60}{\newton\meter\second\per\radian}$ (\texttt{damping}), portant l'amortissement effectif hors saturation à $k_v + b_i = \SI{3.331}{\newton\meter\second\per\radian}$.
+  \item \textbf{Frottement sec de Coulomb :} $|\tau_{\text{fric}, i}| \le f_{c,i} = \SI{0.052}{\newton\meter}$ (\texttt{frictionloss}). Contrairement à une modélisation naïve par fonction signe discontinue (génératrice de broutement numérique près de $\dot{q}_i = 0$), MuJoCo intègre ce terme comme contrainte bilatérale bornée dans son solveur convexe.
+  \item \textbf{Inertie rotorique réfléchie :} $a_i = \SI{0.028}{\kilogram\meter\squared}$ (\texttt{armature}), additionnée directement sur la diagonale de la matrice de masse.
+\end{itemize}
+
+Comme mentionné en commentaire du modèle officiel, les gains $(k_p, k_v)$ résultent d'une identification approchée correspondant à un gain proportionnel interne de~16 sur le servomoteur physique, sans correspondance exacte un-pour-un avec l'électronique embarquée (jeux d'engrenages, latence bus série, hystérésis thermique). L'écart résiduel simulation--réalité motivera l'identification système et la \emph{domain randomization} des sections~6 et~8.
+
+\subsection{Formulation mathématique de la dynamique et pipeline interne de MuJoCo}
+
+\paragraph{Équations d'Euler--Lagrange sous contraintes.}
+En coordonnées généralisées $\vect{q}, \dot{\vect{q}} \in \R^{n_v}$ ($n_v = 6$), la dynamique du système multicorps articulé s'écrit~\cite{todorov2012mujoco,siciliano2009robotics} :
+\begin{equation}\label{eq:euler_lagrange}
+  \mat{M}(\vect{q})\,\ddot{\vect{q}} + \vect{c}(\vect{q}, \dot{\vect{q}})
+  = \vect{\tau}_{\text{act}}(\vect{q}, \dot{\vect{q}}, \vect{u})
+  + \vect{\tau}_{\text{pass}}(\dot{\vect{q}})
+  + \mat{J}_c(\vect{q})^\top \vect{f}_c,
+\end{equation}
+où :
+\begin{itemize}
+  \item $\mat{M}(\vect{q}) = \mat{M}_{\text{CRB}}(\vect{q}) + \operatorname{diag}(\vect{a}) \in \R^{6 \times 6}$ est la matrice d'inertie symétrique définie positive, assemblée par l'algorithme \emph{Composite Rigid Body} (CRB) et factorisée par décomposition $L^\top D L$ creuse exploitant la topologie arborescente ;
+  \item $\vect{c}(\vect{q}, \dot{\vect{q}}) = \mat{C}(\vect{q}, \dot{\vect{q}})\dot{\vect{q}} + \vect{g}(\vect{q}) \in \R^6$ (\texttt{data.qfrc\_bias}) regroupe les efforts centrifuges, de Coriolis et de gravité ($\vect{g}_w = [0,\, 0,\, -9{,}81]^\top\,\si{\meter\per\second\squared}$), évalués en $O(n_v)$ par l'algorithme récursif de Newton--Euler (RNE) ;
+  \item $\vect{\tau}_{\text{act}}$ (\texttt{qfrc\_actuator}) et $\vect{\tau}_{\text{pass}} = -\operatorname{diag}(\vect{b})\dot{\vect{q}}$ (\texttt{qfrc\_passive}) désignent respectivement les couples moteurs~\eqref{eq:sts3215_pd} et l'amortissement visqueux articulaire ;
+  \item $\mat{J}_c(\vect{q})^\top \vect{f}_c$ (\texttt{qfrc\_constraint}) projette dans l'espace articulaire les efforts de l'ensemble des contraintes actives : frottements secs (\texttt{frictionloss}), butées articulaires (\texttt{range}) et contacts unilatéraux avec cône de frottement pyramidal (\texttt{mjCONE\_PYRAMIDAL}, coefficients par défaut $(1{,}0;\; 5\times 10^{-3};\; 10^{-4})$ pour glissement, torsion et roulement).
+\end{itemize}
+
+\paragraph{Résolution convexe des contraintes.}
+Soit $\vect{a}_0 = \mat{M}(\vect{q})^{-1}\big(\vect{\tau}_{\text{act}} + \vect{\tau}_{\text{pass}} - \vect{c}(\vect{q}, \dot{\vect{q}})\big)$ l'accélération libre (en l'absence de contraintes). MuJoCo remplace les conditions de complémentarité rigides (LCP/NCP, potentiellement mal posées ou non uniques en présence de frottements) par des contraintes \emph{régularisées} paramétrées par \texttt{solref} $= (0{,}02\,\si{\second},\, 1{,}0)$ (constante de temps et amortissement critique fixant l'accélération de référence $\vect{a}_{\text{ref}}$) et \texttt{solimp} $= (0{,}90,\, 0{,}95,\, 10^{-3}\,\si{\meter},\, 0{,}5,\, 2{,}0)$ (impédance bornée définissant la régularisation diagonale $\mat{R} \succ 0$). L'accélération contrainte $\ddot{\vect{q}}^*$ est alors l'unique solution du problème d'optimisation strictement convexe~\cite{todorov2012mujoco} :
+\begin{equation}\label{eq:mujoco_convex}
+  \ddot{\vect{q}}^* = \arg\min_{\ddot{\vect{q}} \in \R^{n_v}}
+  \left[
+    \frac{1}{2}\,(\ddot{\vect{q}} - \vect{a}_0)^\top \mat{M}(\vect{q}) (\ddot{\vect{q}} - \vect{a}_0)
+    + \sum_{k} \ell_k\!\big(\mat{J}_{c,k}\ddot{\vect{q}} - \vect{a}_{\text{ref},k}\big)
+  \right],
+\end{equation}
+où chaque fonction de perte convexe $\ell_k$ (quadratique tronquée ou conique selon le type de contrainte) induit des forces $\vect{f}_c^*$ uniques et continues par rapport à l'état. Ce problème est résolu par la méthode de \textbf{Newton} (\texttt{mjSOL\_NEWTON}, tolérance $10^{-8}$, maximum 100~itérations).
+
+\paragraph{Intégration temporelle et amortissement implicite.}
+À partir de $\ddot{\vect{q}}^*$, l'état est avancé par l'intégrateur semi-implicite d'Euler (\texttt{mjINT\_EULER}, $\Delta t = \SI{2}{\milli\second}$). Afin de préserver la stabilité numérique face à l'amortissement articulaire visqueux sans réduire $\Delta t$, \texttt{mj\_Euler} intègre implicitement le terme \texttt{damping} en résolvant le système linéaire symétrique défini positif associé à la matrice d'inertie modifiée $\widehat{\mat{M}}(\vect{q}) = \mat{M}(\vect{q}) + \Delta t\,\operatorname{diag}(\vect{b})$ (qui conserve la même structure creuse $L^\top D L$ que $\mat{M}$), puis met à jour vitesse et position :
+\begin{equation}\label{eq:semi_implicit_euler}
+  \dot{\vect{q}}_{t+\Delta t} = \dot{\vect{q}}_t + \Delta t\,\ddot{\vect{q}}_{\text{imp}},
+  \qquad
+  \vect{q}_{t+\Delta t} = \vect{q}_t + \Delta t\,\dot{\vect{q}}_{t+\Delta t},
+\end{equation}
+où $\ddot{\vect{q}}_{\text{imp}}$ désigne l'accélération corrigée par l'amortissement articulaire implicite (l'amortissement actif $-k_v\dot{q}_i$ de l'actionneur demeurant explicite sous \texttt{mjINT\_EULER}, ce qui reste largement stable à $\Delta t = \SI{2}{\milli\second}$ compte tenu de l'inertie réfléchie $a_i = \SI{0.028}{\kilogram\meter\squared}$).
+
+\paragraph{Pipeline algorithmique (\texttt{mj\_forward} / \texttt{mj\_step}) et séparation \texttt{MjModel} / \texttt{MjData}.}
+MuJoCo sépare strictement les données constantes compilées (\texttt{MjModel} : topologie, maillages, inerties, gains, options du solveur) de l'état mutable et des tampons de calcul (\texttt{MjData} : \texttt{qpos}, \texttt{qvel}, \texttt{ctrl}, poses cartésiennes, Jacobiennes et forces). La figure~\ref{fig:pipeline_mujoco} résume le cycle complet d'un appel à \texttt{mj\_step} : les trois étages de \texttt{mj\_forward} calculent toutes les quantités dérivées à instant fixé (sans avancer le temps), suivis de l'étape d'intégration. En particulier, les validations purement géométriques et différentielles (section~\ref{sec:fk} et calcul de Jacobiennes) n'invoquent que \texttt{mj\_forward} après écriture directe de \texttt{data.qpos}, ce qui évalue la cinématique exacte sans déclencher la dynamique temporelle.
+
+\begin{figure}[H]
+  \centering
+  \resizebox{\linewidth}{!}{%
+  \begin{tikzpicture}[
+    >=Stealth,
+    font=\scriptsize,
+    box/.style={
+      rectangle, rounded corners=2.5pt, draw=blue!55!black, fill=blue!4,
+      line width=0.8pt, align=left, inner sep=5pt, text width=3.55cm, minimum height=2.25cm
+    },
+    intbox/.style={
+      rectangle, rounded corners=2.5pt, draw=teal!65!black, fill=teal!6,
+      line width=0.9pt, align=left, inner sep=5pt, text width=3.55cm, minimum height=2.25cm
+    },
+    arrow/.style={->, line width=1.0pt, draw=black!75}
+  ]
+
+    % 3 étages de mj_forward + intégrateur (hauteur et alignement uniformes)
+    \node[box] (pos) at (0, 0) {%
+      \textbf{1. Position} \texttt{(fwdPosition)}\\[3pt]
+      $\bullet$ FK corps, sites, axes\\
+      $\bullet$ Collisions (enveloppes)\\
+      $\bullet$ $\mat{M}(\vect{q})$ (CRB) et $L^\top D L$\\
+      $\bullet$ Jacobiennes $\mat{J}_c(\vect{q})$
+    };
+
+    \node[box] (vel) at (4.35, 0) {%
+      \textbf{2. Vitesse} \texttt{(fwdVelocity)}\\[3pt]
+      $\bullet$ Vitesses cartésiennes\\
+      $\bullet$ Biais $\vect{c}(\vect{q},\dot{\vect{q}})$ (RNE)\\
+      $\bullet$ Forces passives $\vect{\tau}_{\text{pass}}$\\
+      $\bullet$ Accélérations $\vect{a}_{\text{ref}}$
+    };
+
+    \node[box] (acc) at (8.70, 0) {%
+      \textbf{3. Accélération} \texttt{(fwdAcc)}\\[3pt]
+      $\bullet$ Actionneurs $\vect{\tau}_{\text{act}}$ (PD sat.)\\
+      $\bullet$ Accélération libre $\vect{a}_0$\\
+      $\bullet$ Solveur Newton convexe\\
+      $\bullet$ Forces $\vect{f}_c^* \Rightarrow \ddot{\vect{q}}^*$
+    };
+
+    \node[intbox] (int) at (13.05, 0) {%
+      \textbf{4. Intégration} \texttt{(mj\_Euler)}\\[3pt]
+      $\bullet$ $\widehat{\mat{M}} = \mat{M} + \Delta t\operatorname{diag}(\vect{b})$\\
+      $\bullet$ $\dot{\vect{q}}_{t+\Delta t} = \dot{\vect{q}}_t + \Delta t\,\ddot{\vect{q}}_{\text{imp}}$\\
+      $\bullet$ $\vect{q}_{t+\Delta t} = \vect{q}_t + \Delta t\,\dot{\vect{q}}_{t+\Delta t}$\\
+      $\bullet$ $t \leftarrow t + \Delta t$ (\SI{2}{\milli\second})
+    };
+
+    % Flèches entre blocs
+    \draw[arrow] (pos.east) -- (vel.west);
+    \draw[arrow] (vel.east) -- (acc.west);
+    \draw[arrow] (acc.east) -- (int.west);
+
+    % Encadrement mj_forward
+    \draw[dashed, blue!55!black, line width=0.75pt, rounded corners=3pt]
+      ($(pos.north west)+(-0.20, 0.36)$) rectangle ($(acc.south east)+(0.20, -0.22)$);
+    \node[anchor=west, font=\scriptsize\bfseries, text=blue!55!black, fill=white, inner sep=2pt]
+      at ($(pos.north west)+(-0.02, 0.36)$) {\texttt{mj\_forward(model, data)} — évaluation instantanée};
+
+    % Encadrement global mj_step
+    \draw[solid, black!50, line width=0.7pt, rounded corners=4pt]
+      ($(pos.north west)+(-0.36, 0.70)$) rectangle ($(int.south east)+(0.26, -0.44)$);
+    \node[anchor=west, font=\scriptsize\bfseries, text=black!80, fill=white, inner sep=2pt]
+      at ($(pos.north west)+(-0.18, 0.70)$) {\texttt{mj\_step(model, data)} — pas de simulation complet ($\Delta t = \SI{2}{\milli\second}$)};
+
+    % Boucle de rétroaction et annotations bien séparées sous le cadre
+    \draw[arrow, densely dotted, teal!65!black]
+      (int.south) -- ++(0, -0.70) -| ($(pos.south west)+(0.15, -0.44)$);
+    \node[anchor=north, font=\scriptsize, text=black!75] at ($(pos.south)+(0.35, -0.78)$)
+      {Entrées \texttt{MjData} : $(\vect{q}_t,\, \dot{\vect{q}}_t,\, \vect{u}_t)$};
+    \node[anchor=north, font=\scriptsize, text=teal!65!black] at ($(acc.south)+(0.4, -0.78)$)
+      {État mis à jour $(\vect{q}_{t+\Delta t},\, \dot{\vect{q}}_{t+\Delta t})$ pour le pas suivant};
+
+  \end{tikzpicture}%
+  }
+  \caption{Pipeline algorithmique d'un pas de simulation MuJoCo (\texttt{mj\_step}) et décomposition en trois étages de l'évaluation instantanée \texttt{mj\_forward} opérant sur la paire (\texttt{MjModel}, \texttt{MjData}).}
+  \label{fig:pipeline_mujoco}
+\end{figure}
 
 
 % =============================================================================

@@ -1,4 +1,4 @@
-\begin{thebibliography}{1}
+\begin{thebibliography}{10}
 
 \bibitem{agarwal2021deep}
 Rishabh Agarwal, Max Schwarzer, Pablo~Samuel Castro, Aaron~C. Courville, and
@@ -45,5 +45,18 @@ Tomomichi Sugihara.
 \newblock Solvability-unconcerned inverse kinematics by the
   levenberg--marquardt method.
 \newblock {\em IEEE Transactions on Robotics}, 27(5):984--991, 2011.
+
+\bibitem{todorov2012mujoco}
+Emanuel Todorov, Tom Erez, and Yuval Tassa.
+\newblock {MuJoCo}: A physics engine for model-based control.
+\newblock In {\em IEEE/RSJ International Conference on Intelligent Robots and
+  Systems (IROS)}, pages 5026--5033, 2012.
+
+\bibitem{zakka2025mujoco}
+Kevin Zakka, Baruch Tabanpour, Qiayuan Liao, Mustafa Haiderbhai, Samuel Holt,
+  Jing~Yuan Luo, Arthur Allshire, Erik Frey, Koushil Sreenath, Lueder~A. Kahrs,
+  Carmelo Sferrazza, Yuval Tassa, and Pieter Abbeel.
+\newblock {MuJoCo Playground}.
+\newblock {\em arXiv preprint arXiv:2502.08844}, 2025.
 
 \end{thebibliography}

@@ -1,14 +1,26 @@
 \babel@toc {french}{}\relax 
-\contentsline {section}{\numberline {1}Plateforme experimentale}{3}{section.1}%
-\contentsline {subsection}{\numberline {1.1}Le bras manipulateur SO-101 et son modèle MuJoCo}{3}{subsection.1.1}%
-\contentsline {section}{\numberline {2}Cinématique directe}{4}{section.2}%
-\contentsline {subsection}{\numberline {2.1}Paramétrisation de Denavit--Hartenberg modifiée}{4}{subsection.2.1}%
-\contentsline {subsection}{\numberline {2.2}Extraction géométrique automatique de la table DH}{4}{subsection.2.2}%
-\contentsline {subsection}{\numberline {2.3}Validation numérique face à MuJoCo}{4}{subsection.2.3}%
-\contentsline {subsection}{\numberline {2.4}Espace de travail et degrés de liberté contrôlés (Jalon 1.4)}{6}{subsection.2.4}%
-\contentsline {section}{\numberline {3}Cinématique différentielle et Jacobienne (P2)}{6}{section.3}%
-\contentsline {section}{\numberline {4}Cinématique inverse (P3)}{6}{section.4}%
-\contentsline {section}{\numberline {5}Commande et manipulation scriptée (P4)}{6}{section.5}%
-\contentsline {section}{\numberline {6}Apprentissage par renforcement et Sim2Real (P5--P6)}{7}{section.6}%
-\contentsline {section}{\numberline {7}Apprentissage par imitation, Diffusion Policy et VLA (P7)}{7}{section.7}%
-\contentsline {section}{\numberline {8}Déploiement sur SO-101 réel}{7}{section.8}%
+\contentsline {section}{\numberline {1}Plateforme expérimentale}{4}{section.1}%
+\contentsline {subsection}{\numberline {1.1}Présentation et justification du simulateur MuJoCo}{4}{subsection.1.1}%
+\contentsline {subsection}{\numberline {1.2}Modélisation du bras SO-101 dans la scène MuJoCo}{4}{subsection.1.2}%
+\contentsline {subsection}{\numberline {1.3}Architecture cinématique, repères et liaisons du SO-101}{6}{subsection.1.3}%
+\contentsline {paragraph}{Définition et hiérarchie des repères.}{6}{paragraph*.2}%
+\contentsline {section}{\numberline {2}Cinématique directe}{7}{section.2}%
+\contentsline {subsection}{\numberline {2.1}Paramétrisation de Denavit--Hartenberg modifiée}{7}{subsection.2.1}%
+\contentsline {subsection}{\numberline {2.2}Extraction géométrique automatique de la table DH}{8}{subsection.2.2}%
+\contentsline {subsection}{\numberline {2.3}Validation numérique face à MuJoCo}{8}{subsection.2.3}%
+\contentsline {subsection}{\numberline {2.4}Espace de travail et degrés de liberté contrôlés (Jalon 1.4)}{10}{subsection.2.4}%
+\contentsline {section}{\numberline {3}Cinématique différentielle et Jacobienne (P2)}{10}{section.3}%
+\contentsline {section}{\numberline {4}Cinématique inverse (P3)}{10}{section.4}%
+\contentsline {section}{\numberline {5}Commande et manipulation scriptée (P4)}{10}{section.5}%
+\contentsline {section}{\numberline {6}Apprentissage par renforcement et Sim2Real (P5--P6)}{11}{section.6}%
+\contentsline {section}{\numberline {7}Apprentissage par imitation, Diffusion Policy et VLA (P7)}{11}{section.7}%
+\contentsline {section}{\numberline {8}Déploiement sur SO-101 réel}{11}{section.8}%
+\contentsline {section}{\numberline {A}Modèle SO-101 et MuJoCo}{11}{appendix.A}%
+\contentsline {subsection}{\numberline {A.1}Architecture des fichiers MJCF (\texttt {so101\_new\_calib.xml} et \texttt {scene.xml})}{11}{subsection.A.1}%
+\contentsline {subsection}{\numberline {A.2}Paramètres inertiels des corps rigides}{12}{subsection.A.2}%
+\contentsline {subsection}{\numberline {A.3}Modèle dynamique des actionneurs \texttt {STS3215} et dissipations articulaires}{12}{subsection.A.3}%
+\contentsline {subsection}{\numberline {A.4}Formulation mathématique de la dynamique et pipeline interne de MuJoCo}{13}{subsection.A.4}%
+\contentsline {paragraph}{Équations d'Euler--Lagrange sous contraintes.}{13}{paragraph*.11}%
+\contentsline {paragraph}{Résolution convexe des contraintes.}{13}{paragraph*.12}%
+\contentsline {paragraph}{Intégration temporelle et amortissement implicite.}{14}{paragraph*.13}%
+\contentsline {paragraph}{Pipeline algorithmique (\texttt {mj\_forward} / \texttt {mj\_step}) et séparation \texttt {MjModel} / \texttt {MjData}.}{14}{paragraph*.14}%
