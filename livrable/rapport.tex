@@ -35,7 +35,7 @@
 % --- En-têtes et pieds de page ---
 \pagestyle{fancy}
 \fancyhf{}
-\lhead{\small\textcolor{gray}{Contrôle et apprentissage moteur sur bras manipulateur SO-101}}
+\lhead{\small\textcolor{gray}{Modélisation, contrôle et apprentissage}}
 \rhead{\small\textcolor{gray}{\leftmark}}
 \cfoot{\small\thepage}
 \renewcommand{\headrulewidth}{0.4pt}
@@ -158,7 +158,6 @@ Ces repères intrinsèques issus de la CAO constituent la référence absolue à
     linkaux/.style={line width=1.1pt, draw=gray!65, dashed},
     axisz/.style={->, line width=1.05pt, draw=red!75!black},
     rotarc/.style={->, line width=0.9pt, draw=orange!80!black},
-    dim/.style={<->, line width=0.55pt, draw=black!65, >=Latex},
     cyl/.style={fill=white, draw=blue!55!black, line width=0.95pt}
   ]
 
@@ -261,12 +260,6 @@ Ces repères intrinsèques issus de la CAO constituent la référence absolue à
     \draw[->, line width=1.1pt, blue!75!black]  (EE) -- ++(0, -2, 44) node[above, font=\scriptsize] {$\hat{\vect{z}}_{\text{ee}}$};
     \node[below=5pt, font=\scriptsize, align=center] at (EE) {$\mathcal{R}_{\text{ee}}$\\[-2pt](\texttt{gripperframe})};
 
-    % --- Cotes géométriques principales (entraxes) ---
-    \draw[dim] ($(J2)+(-1.12cm,0.18cm)$) -- ($(J3)+(-1.12cm,-0.02cm)$)
-      node[midway, left=2pt, font=\scriptsize, text=black!75, align=right] {$\SI{116.0}{\milli\meter}$\\[-2pt]\tiny (\texttt{upper\_arm})};
-    \draw[dim] ($(J3)+(0.10cm,-0.78cm)$) -- ($(J4)+(-0.10cm,-0.78cm)$)
-      node[midway, below=1pt, font=\scriptsize, text=black!75] {$\SI{135.0}{\milli\meter}$ (\texttt{lower\_arm})};
-
     % --- Encart : Vue de dessus dans le plan (x_w, y_w) pour illustrer le déport latéral ---
     \begin{scope}[shift={(5.45cm, -0.10cm)}, x={(0.0195cm, 0cm)}, y={(0cm, 0.042cm)}]
       % Cadre de l'encart
@@ -300,8 +293,6 @@ Ces repères intrinsèques issus de la CAO constituent la référence absolue à
       \draw[->, red!75!black, line width=0.7pt] (293.2, -0.2) -- (258, -0.2);
       \node[above=2pt, font=\tiny] at (293.2, 2) {$J_5$};
       \fill[black] (391.4, 0) circle (1.6pt) node[below=2pt, font=\tiny] {$\mathcal{R}_{\text{ee}}$};
-      % Cote du déport latéral -18.3 mm
-      \draw[dim] (165, 0) -- (165, -18.3) node[midway, right=2pt, font=\tiny, text=black!80] {$\SI{18.3}{\milli\meter}$};
     \end{scope}
 
   \end{tikzpicture}%
@@ -337,91 +328,439 @@ Le tableau~\ref{tab:joints_so101} synthétise les caractéristiques géométriqu
   \par\raggedright\scriptsize $^\dagger$Liaison de préhension (ouverture/fermeture de la mâchoire mobile \texttt{moving\_jaw\_so101\_v1}) exclue de la chaîne cinématique 5~DDL conduisant à \texttt{gripperframe}.
 \end{table}
 
+\newpage
+
 % =============================================================================
 \section{Cinématique directe}\label{sec:fk}
 % =============================================================================
 
-\subsection{Paramétrisation de Denavit--Hartenberg modifiée}
-Selon la convention de Denavit--Hartenberg (DH) modifiée~\cite{siciliano2009robotics,lynch2017modern}, la transformation homogène élémentaire $\mat{T}_i^{i-1} \in \SE$ faisant passer du repère $\{i-1\}$ au repère $\{i\}$ est définie par les quatre paramètres $(\alpha_{i-1}, a_{i-1}, d_i, \theta_i)$ :
+La cinématique directe (\emph{Forward Kinematics}, FK) consiste à déterminer analytiquement la pose complète — position et orientation — du repère effecteur \texttt{gripperframe} dans le repère monde $\mathcal{R}_w$ à partir du vecteur des coordonnées articulaires $\vect{q} = (q_1, \dots, q_5)^\top \in \R^5$, soit l'application :
 \begin{equation}
-  \mat{T}_i^{i-1}(\theta_i) =
-  \begin{bmatrix}
-    \cos\theta_i & -\sin\theta_i & 0 & a_{i-1} \\
-    \sin\theta_i \cos\alpha_{i-1} & \cos\theta_i \cos\alpha_{i-1} & -\sin\alpha_{i-1} & -d_i \sin\alpha_{i-1} \\
-    \sin\theta_i \sin\alpha_{i-1} & \cos\theta_i \sin\alpha_{i-1} & \cos\alpha_{i-1} & d_i \cos\alpha_{i-1} \\
-    0 & 0 & 0 & 1
-  \end{bmatrix},
+  f_{\text{FK}} : \R^5 \longrightarrow \SE,
+  \qquad
+  \vect{q} \longmapsto \mat{T}_{\text{ee}}^{\text{world}}(\vect{q})
+  = \begin{bmatrix}
+      \mat{R}_{\text{ee}}^{\text{world}}(\vect{q}) & \vect{p}_{\text{ee}}^{\text{world}}(\vect{q}) \\
+      \vect{0}^\top & 1
+    \end{bmatrix}.
 \end{equation}
-où l'angle articulaire total vaut $\theta_i(q_i) = q_i + \theta_{i,\text{offset}}$.
+Disposer d'un modèle cinématique analytique indépendant du moteur physique constitue un prérequis direct à la suite du projet : il servira de socle à la dérivation géométrique de la Jacobienne (section~3) ainsi qu'aux solveurs de cinématique inverse et de commande opérationnelle (sections~4 et~5).
 
-\subsection{Extraction géométrique automatique de la table DH}
-À la configuration de référence $\vect{q} = \vect{0}$, les axes articulaires $(\vect{p}_i, \hat{\vect{z}}_i)$ sont extraits dans le repère monde. Pour chaque paire d'axes consécutifs, la perpendiculaire commune est calculée analytiquement (système linéaire $2\times 2$ dans le cas non parallèle, projection orthogonale dans le cas parallèle), ce qui fixe les origines $O_i$, les pieds $Q_i$ et les axes $\hat{\vect{x}}_i$.
-
-\begin{table}[H]
-  \centering
-  \caption{Table DH modifiée extraite automatiquement pour le SO-101 à $\vect{q} = \vect{0}$.}
-  \label{tab:dh_so101}
-  \begin{tabular}{@{}lrrrr@{}}
-    \toprule
-    Articulation $i$ & $\alpha_{i-1}$ (\si{\radian}) & $a_{i-1}$ (\si{\milli\meter}) & $d_i$ (\si{\milli\meter}) & $\theta_{i,\text{offset}}$ (\si{\radian}) \\
-    \midrule
-    1. \texttt{shoulder\_pan}  & $-3.141593$ & $+38.835$ & $-116.600$ & $0.000000$ \\
-    2. \texttt{shoulder\_lift} & $+1.570796$ & $+30.399$ & $-18.278$  & $-1.327009$ \\
-    3. \texttt{elbow\_flex}    & $0.000000$  & $+116.000$ & $0.000$   & $+1.288481$ \\
-    4. \texttt{wrist\_flex}    & $0.000000$  & $+135.000$ & $+18.100$ & $-1.532268$ \\
-    5. \texttt{wrist\_roll}    & $+1.570796$ & $0.000$    & $0.000$   & $0.000000$ \\
-    \bottomrule
-  \end{tabular}
-\end{table}
-
-La pose complète de l'effecteur \texttt{gripperframe} dans le repère monde s'obtient en intégrant les deux transformations rigides constantes aux bornes ($\mat{T}_{0,\text{DH}}^{\text{world}}$ en entrée et $\mat{T}_{\text{ee}}^5$ en sortie) :
-\begin{equation}
-  \mat{T}_{\text{ee}}^{\text{world}}(\vect{q}) =
-  \mat{T}_{0,\text{DH}}^{\text{world}}
-  \left(\prod_{i=1}^{5} \mat{T}_i^{i-1}(q_i)\right)
-  \mat{T}_{\text{ee}}^5.
-\end{equation}
-
-\subsection{Validation numérique face à MuJoCo}
-Le modèle cinématique est validé sur $N = 10\,000$ configurations tirées uniformément dans les butées articulaires (graine fixe \texttt{seed = 42}), complétées par quatre cas limites déterministes ($\vect{q} = \vect{0}$, configuration \texttt{home}, butées minimales et maximales). Les métriques retenues sont la norme euclidienne en position $e_p = \|\vect{p}_{\text{FK}} - \vect{p}_{\text{MJ}}\|_2$ et la distance géodésique sur $\SO$, évaluée de manière numériquement stable près de $0$ par $\operatorname{atan2}$ sur la partie antisymétrique de $\mat{R}_{\text{FK}}^T \mat{R}_{\text{MJ}}$.
-
-\begin{table}[H]
-  \centering
-  \caption{Validation statistique de la cinématique directe ($N = 10\,000$, \texttt{seed = 42}).}
-  \label{tab:fk_validation}
-  \begin{tabular}{@{}lrrrr@{}}
-    \toprule
-    Métrique & Médiane & Percentile 99 & Maximum & Seuil \\
-    \midrule
-    Erreur de position $e_p$ (\si{\meter}) & \num{6.163e-16} & \num{1.071e-15} & \num{1.222e-15} & \num{1e-9} \\
-    Erreur d'orientation $e_R$ (\si{\radian}) & \num{2.513e-15} & \num{3.401e-15} & \num{3.856e-15} & \num{1e-9} \\
-    \bottomrule
-  \end{tabular}
-\end{table}
+La démarche retenue suit un enchaînement modulaire en quatre étapes (figure~\ref{fig:pipeline_fk}), entièrement implémenté \emph{from scratch} dans \texttt{kinematics/forward\_kinematics/fk\_from\_dh.py} : (i)~affectation des repères articulaires selon la convention de Denavit--Hartenberg (DH) modifiée, (ii)~extraction géométrique automatique de la table DH depuis l'état de référence $\vect{q} = \vect{0}$ de MuJoCo, (iii)~composition des transformations homogènes élémentaires de $\SE$ au sein de la fonction \texttt{forward(q)}, et (iv)~validation croisée systématique face à l'oracle \texttt{mj\_forward}.
 
 \begin{figure}[H]
   \centering
-  \includegraphics[width=0.82\linewidth]{fig1_trajectoire_3d.png}
-  \caption{Superposition en 3D de la trajectoire de \texttt{gripperframe} calculée par la FK DH modifiée et par MuJoCo (\texttt{mj\_forward}), avec représentation des trièdres orientés sur fond de l'espace de travail.}
+  \resizebox{\linewidth}{!}{%
+  \begin{tikzpicture}[
+    >=Stealth,
+    font=\scriptsize,
+    stepbox/.style={
+      rectangle, rounded corners=2.5pt, draw=blue!55!black, fill=blue!4,
+      line width=0.8pt, align=center, inner sep=5pt, text width=3.45cm, minimum height=1.80cm
+    },
+    valbox/.style={
+      rectangle, rounded corners=2.5pt, draw=teal!65!black, fill=teal!6,
+      line width=0.85pt, align=center, inner sep=5pt, text width=3.45cm, minimum height=1.80cm
+    },
+    arr/.style={->, line width=1.0pt, draw=black!75}
+  ]
+    \node[stepbox] (s1) at (0, 0) {%
+      \textbf{1. Convention DH}\\[3pt]
+      Affectation des repères modifiés $\{0\},\dots,\{5\}$
+    };
+    \node[stepbox] (s2) at (4.30, 0) {%
+      \textbf{2. Table DH}\\[3pt]
+      Extraction \texttt{robot.data} ($\vect{q}=\vect{0}$) $\Rightarrow (\alpha, a, d, \theta_{\text{off}})$
+    };
+    \node[stepbox] (s3) at (8.60, 0) {%
+      \textbf{3. Chaînage dans $\SE$}\\[3pt]
+      \texttt{forward(q)} : produit $\mat{T}_i^{i-1}(q_i)$ et bornes $\Rightarrow \mat{T}_{\text{ee}}^{\text{world}}$
+    };
+    \node[valbox] (s4) at (12.90, 0) {%
+      \textbf{4. Validation MuJoCo}\\[3pt]
+      Oracle \texttt{mj\_forward} ($N = 10\,000$, précision $\sim 10^{-15}$)
+    };
+    \draw[arr] (s1.east) -- (s2.west);
+    \draw[arr] (s2.east) -- (s3.west);
+    \draw[arr] (s3.east) -- (s4.west);
+  \end{tikzpicture}%
+  }
+  \caption{Chaîne méthodologique suivie pour la modélisation et la validation de la cinématique directe analytique du bras SO-101.}
+  \label{fig:pipeline_fk}
+\end{figure}
+
+% -----------------------------------------------------------------------------
+\subsection{Convention de Denavit--Hartenberg modifiée et placement des repères}\label{subsec:dh_convention}
+% -----------------------------------------------------------------------------
+
+Décrire arbitrairement le passage rigide entre deux corps consécutifs d'un manipulateur requiert a priori six paramètres indépendants dans $\SE$. La convention de \textbf{Denavit--Hartenberg (DH) modifiée} (formulation de Craig~\cite{siciliano2009robotics,lynch2017modern}) élimine deux paramètres redondants par liaison en imposant une orientation canonique des repères locaux $\{i\}$, réduisant chaque transformation inter-segments à quatre grandeurs scalaires $(\alpha_{i-1}, a_{i-1}, d_i, \theta_i)$. Contrairement à la convention DH standard, chaque repère $\{i\}$ est rigidement attaché au corps~$i$ avec son axe $\hat{\vect{z}}_i$ porté par l'articulation~$i$ (et non~$i+1$), ce qui simplifie l'alignement avec une description CAO/MJCF et se prête plus directement à l'indexation des chaînes articulées.
+
+L'affectation des repères $\{0\},\dots,\{5\}$ sur le SO-101 à la configuration de référence $\vect{q} = \vect{0}$ repose sur les règles suivantes :
+\begin{enumerate}
+  \item \textbf{Axes articulaires $\hat{\vect{z}}_i$ ($i = 1,\dots,5$) :} chaque $\hat{\vect{z}}_i$ est confondu avec l'axe de rotation positif de la liaison pivot $J_i$ issu du modèle \texttt{so101\_new\_calib.xml} (tableau~\ref{tab:joints_so101}).
+  \item \textbf{Axes $\hat{\vect{x}}_i$ et origines $O_i$ ($i = 0,\dots,4$) :} $\hat{\vect{x}}_i$ est porté par la perpendiculaire commune entre $\hat{\vect{z}}_i$ et $\hat{\vect{z}}_{i+1}$ (dirigé de $\hat{\vect{z}}_i$ vers $\hat{\vect{z}}_{i+1}$), et $O_i$ est placé à son intersection avec $\hat{\vect{z}}_i$. Lorsque deux axes consécutifs sont parallèles ($J_2 \parallel J_3 \parallel J_4$) ou antiparallèles ($\hat{\vect{z}}_0 \parallel -\hat{\vect{z}}_1$), la perpendiculaire commune n'est pas unique : l'origine $O_i$ est alors fixée directement au point d'ancrage articulaire $\vect{p}_i$ fourni par le modèle.
+  \item \textbf{Axes $\hat{\vect{y}}_i$ :} entièrement contraints par $\hat{\vect{y}}_i = \hat{\vect{z}}_i \times \hat{\vect{x}}_i$ afin de former un trièdre orthonormé direct.
+  \item \textbf{Repères d'extrémité $\{0\}$ et $\{5\}$ :} le repère de base $\{0\}$ est conservé confondu avec \texttt{baseframe} ($\mathcal{R}_w$), ce qui intègre directement le décalage géométrique de la base dans la première ligne de la table DH. Pour le dernier corps, en l'absence d'axe $\hat{\vect{z}}_6$, on choisit $\hat{\vect{x}}_5 = \hat{\vect{x}}_4$ et $O_5$ au pied $Q_5$ de la perpendiculaire commune sur $\hat{\vect{z}}_5$ — ici confondu avec $O_4$, puisque les axes $\hat{\vect{z}}_4$ (\texttt{wrist\_flex}) et $\hat{\vect{z}}_5$ (\texttt{wrist\_roll}) sont sécants en $(232{,}1;\, -0{,}2;\, 234{,}4)\,\si{\milli\meter}$.
+\end{enumerate}
+
+La figure~\ref{fig:schema_dh_modifie} représente le placement résultant des six repères DH modifiés directement sur le squelette cinématique de la figure~\ref{fig:schema_cinematique}.
+
+\begin{figure}[H]
+  \centering
+  \resizebox{\linewidth}{!}{%
+  \begin{tikzpicture}[
+    >=Stealth,
+    font=\small,
+    % Même projection cavalière directe que la figure 2 (squelette identique)
+    x={(0.033cm, 0cm)},
+    y={(0.028cm, 0.020cm)},
+    z={(0cm, 0.033cm)},
+    skel/.style={line width=1.8pt, draw=gray!55!black, line cap=round, line join=round},
+    cyl/.style={fill=gray!8, draw=gray!55!black, line width=0.85pt},
+    zline/.style={dashed, line width=0.85pt, draw=blue!55!cyan!75},
+    axX/.style={->, line width=1.25pt, draw=red!78!black},
+    axY/.style={->, line width=1.15pt, draw=green!55!black},
+    axZ/.style={->, line width=1.25pt, draw=blue!75!black},
+    rotarc/.style={->, line width=0.95pt, draw=orange!85!black},
+    orig/.style={fill=white, draw=black, line width=0.75pt}
+  ]
+
+    % --- Coordonnées exactes à q = 0 (en mm) ---
+    \coordinate (Ow)   at (0, 0, 0);
+    \coordinate (J1b)  at (38.8, 0, 0);
+    \coordinate (J1)   at (38.8, 0, 62.4);
+    \coordinate (O1)   at (38.8, 0, 116.6);
+    \coordinate (Q2)   at (69.2, 0, 116.6);
+    \coordinate (O2)   at (69.2, -18.3, 116.6);
+    \coordinate (O3)   at (97.2, -18.3, 229.2);
+    \coordinate (Q4)   at (232.1, -18.3, 234.4);
+    \coordinate (O4)   at (232.1, -0.2, 234.4);
+    \coordinate (J5)   at (293.2, -0.2, 234.4);
+    \coordinate (EEb)  at (345.0, 0, 234.4);
+    \coordinate (EE)   at (391.4, 0, 226.5);
+
+    % --- Bâti (plan de la table z = 0) ---
+    \fill[pattern=north east lines, pattern color=gray!35] (-30, 0, -14) -- (80, 0, -14) -- (80, 0, 0) -- (-30, 0, 0) -- cycle;
+    \draw[line width=1.0pt, black!70] (-30, 0, 0) -- (80, 0, 0);
+    \node[below, font=\scriptsize, text=gray!70!black] at (25, 0, -16) {Bâti (\texttt{base}, $z=0$)};
+
+    % --- Squelette cinématique de la figure 2 (en gris neutre pour faire ressortir les repères DH) ---
+    \draw[skel] (Ow) -- (J1b) -- (J1) -- (O1) -- (Q2) -- (O2);
+    \draw[skel] (O2) -- (O3) -- (Q4) -- (O4) -- (J5);
+    \draw[skel] (J5) -- (EEb) -- (345.0, 0, 226.5) -- (EE);
+
+    % Pince stylisée (repère visuel uniquement)
+    \draw[line width=1.2pt, gray!60!black] (352, 0, 234.4) -- (368, 0, 220) -- (392, 0, 220);
+    \draw[line width=1.0pt, gray!55, densely dashed] (352, 0, 234.4) -- (366, 0, 246) -- (392, 0, 240);
+    \fill[gray!60!black] (EE) circle (1.6pt);
+    \node[below=4pt, font=\scriptsize, text=gray!65!black, align=center] at (EE) {$\mathcal{R}_{\text{ee}}$\\[-2pt](\texttt{gripperframe})};
+
+    % --- Lignes d'axes articulaires z_i en pointillés bleus ---
+    \draw[zline] (38.8, 0, -4)     -- (38.8, 0, 134);
+    \draw[zline] (69.2, -46, 116.6) -- (69.2, 26, 116.6);
+    \draw[zline] (97.2, -46, 229.2) -- (97.2, 26, 229.2);
+    \draw[zline] (232.1, -46, 234.4) -- (232.1, 32, 234.4);
+    \draw[zline] (218.0, -0.2, 234.4) -- (348.0, -0.2, 234.4);
+
+    % --- Cylindres de liaisons pivot (squelette neutre) + arcs theta_i ---
+    % J1
+    \begin{scope}[shift={(J1)}]
+      \draw[cyl] (-0.23cm, -0.38cm) rectangle (0.23cm, 0.38cm);
+      \draw[rotarc] (0.35cm, -0.08cm) arc (-20:-160:0.36cm and 0.13cm);
+      \node[left=4pt, font=\scriptsize, text=orange!85!black] at (-0.30cm, -0.06cm) {$\theta_1$};
+    \end{scope}
+
+    % J2, J3, J4 (cylindres selon +y_w)
+    \foreach \pt in {O2, O3, Q4}{
+      \begin{scope}[shift={(\pt)}]
+        \fill[gray!8, draw=gray!55!black, line width=0.85pt]
+          (-0.23cm, -0.16cm) ++(-0.11cm, 0.16cm) -- ++(0.46cm, 0.32cm)
+          -- ++(0.22cm, -0.32cm) -- ++(-0.46cm, -0.32cm) -- cycle;
+        \fill[gray!18, draw=gray!55!black, line width=0.85pt]
+          (-0.23cm, -0.16cm) circle [x radius=0.13cm, y radius=0.19cm, rotate=35.5];
+      \end{scope}
+    }
+    % Arcs theta_2, theta_3, theta_4 (placés sans collision avec les trièdres)
+    \begin{scope}[shift={(O2)}]
+      \draw[rotarc] (0.16cm, 0.36cm) arc (60:-35:0.36cm);
+      \node[right=1pt, font=\scriptsize, text=orange!85!black] at (0.48cm, 0.16cm) {$\theta_2$};
+    \end{scope}
+    \begin{scope}[shift={(O3)}]
+      \draw[rotarc] (0.16cm, 0.36cm) arc (60:-35:0.36cm);
+      \node[below right=1pt and 2pt, font=\scriptsize, text=orange!85!black] at (0.34cm, -0.16cm) {$\theta_3$};
+    \end{scope}
+    \begin{scope}[shift={(Q4)}]
+      \draw[rotarc] (0.16cm, 0.34cm) arc (60:-35:0.36cm);
+      \node[below right=0pt and 2pt, font=\scriptsize, text=orange!85!black] at (0.28cm, -0.24cm) {$\theta_4$};
+    \end{scope}
+
+    % J5 (cylindre horizontal selon x_w) : arc theta_5 à droite du cylindre (sans collision avec {4})
+    \begin{scope}[shift={(J5)}]
+      \draw[cyl] (-0.38cm, -0.21cm) rectangle (0.38cm, 0.21cm);
+      \draw[rotarc] (0.16cm, -0.34cm) arc (-70:70:0.15cm and 0.34cm);
+      \node[below right=0pt and 2pt, font=\scriptsize, text=orange!85!black] at (0.28cm, -0.22cm) {$\theta_5$};
+    \end{scope}
+
+    % =========================================================================
+    % --- TRIÈDRES DH MODIFIÉS {0} à {5} (X=rouge, Y=vert, Z=bleu) ---
+    % =========================================================================
+
+    % {0} = R_w (baseframe) en Ow = (0, 0, 0)
+    \draw[axX] (Ow) -- ++(42, 0, 0)   node[below=1pt, font=\scriptsize] {$\hat{\vect{x}}_0$};
+    \draw[axY] (Ow) -- ++(0, 26, 0)   node[pos=0.78, above left=-1pt and 1pt, font=\scriptsize] {$\hat{\vect{y}}_0$};
+    \draw[axZ] (Ow) -- ++(0, 0, 44)   node[left=1pt, font=\scriptsize] {$\hat{\vect{z}}_0$};
+    \filldraw[orig] (Ow) circle (1.9pt);
+    \node[above left=2pt, font=\scriptsize, align=right] at (Ow) {$O_0 \equiv O_w$\\[-2pt]$\{0\}$};
+
+    % {1} en O1 = (38.8, 0, 116.6) : x1=(+1,0,0), y1=(0,-1,0), z1=(0,0,-1)
+    \draw[axX] (O1) -- ++(32, 0, 0)   node[pos=0.33, above=2pt, font=\scriptsize] {$\hat{\vect{x}}_1$};
+    \draw[axY] (O1) -- ++(0, -30, 0)  node[below left=-2pt, font=\scriptsize] {$\hat{\vect{y}}_1$};
+    \draw[axZ] (O1) -- ++(0, 0, -33)  node[left=2pt, font=\scriptsize] {$\hat{\vect{z}}_1$};
+    \filldraw[orig] (O1) circle (1.9pt);
+    \node[above left=2pt, font=\scriptsize] at (O1) {$O_1$};
+
+    % {2} en O2 = (69.2, -18.3, 116.6) : x2=(0.241,0,0.970), y2=(0.970,0,-0.241), z2=(0,1,0)
+    \draw[axX] (O2) -- ++(10.5, 0, 42.2) node[above left=-1pt, font=\scriptsize] {$\hat{\vect{x}}_2$};
+    \draw[axY] (O2) -- ++(36.0, 0, -9.0) node[right=0pt, font=\scriptsize] {$\hat{\vect{y}}_2$};
+    \draw[axZ] (O2) -- ++(0, 34, 0)      node[right=1pt, font=\scriptsize] {$\hat{\vect{z}}_2$};
+    \filldraw[orig] (O2) circle (1.9pt);
+    \node[below=5pt, font=\scriptsize] at (O2) {$O_2$};
+
+    % {3} en O3 = (97.2, -18.3, 229.2) : x3=(0.999,0,0.039), y3=(0.039,0,-0.999), z3=(0,1,0)
+    \draw[axX] (O3) -- ++(44.0, 0, 1.7)  node[above=1pt, font=\scriptsize] {$\hat{\vect{x}}_3$};
+    \draw[axY] (O3) -- ++(1.5, 0, -38.0) node[below=1pt, font=\scriptsize] {$\hat{\vect{y}}_3$};
+    \draw[axZ] (O3) -- ++(0, 34, 0)      node[above right=-1pt, font=\scriptsize] {$\hat{\vect{z}}_3$};
+    \filldraw[orig] (O3) circle (1.9pt);
+    \node[above left=3pt and 3pt, font=\scriptsize] at (O3) {$O_3$};
+
+    % {4} en O4 = (232.1, -0.2, 234.4) : x4=(0,0,1), y4=(1,0,0), z4=(0,1,0)
+    \draw[axX] (O4) -- ++(0, 0, 42)   node[above=1pt, font=\scriptsize] {$\hat{\vect{x}}_4$};
+    \draw[axY] (O4) -- ++(23, 0, 0)   node[pos=0.60, below=2pt, font=\scriptsize] {$\hat{\vect{y}}_4$};
+    \draw[axZ] (O4) -- ++(0, 32, 0)   node[above right=-1pt, font=\scriptsize] {$\hat{\vect{z}}_4$};
+    \filldraw[orig] (O4) circle (1.9pt);
+    \node[above left=2pt and 2pt, font=\scriptsize] at (O4) {$O_4$};
+
+    % {5} affiché sur J5 = (293.2, -0.2, 234.4) pour lisibilité (origine mathématique O5 = O4)
+    % x5=(0,0,1), y5=(0,1,0), z5=(-1,0,0)
+    \draw[axX] (J5) -- ++(0, 0, 42)   node[above=1pt, font=\scriptsize] {$\hat{\vect{x}}_5$};
+    \draw[axY] (J5) -- ++(0, 30, 0)   node[above right=-1pt, font=\scriptsize] {$\hat{\vect{y}}_5$};
+    \draw[axZ] (J5) -- ++(-27, 0, 0)  node[pos=0.72, above=2pt, font=\scriptsize] {$\hat{\vect{z}}_5$};
+    \filldraw[orig] (J5) circle (1.9pt);
+    \node[below=6pt, font=\scriptsize] at (J5) {$O_5^\star$};
+
+    % --- Cartouche de légende dans l'espace libre en bas à droite ---
+    \begin{scope}[shift={(4.70cm, 0.05cm)}]
+      \fill[gray!5, rounded corners=2.5pt] (0, 0) rectangle (8.75cm, 3.05cm);
+      \draw[gray!50, rounded corners=2.5pt, line width=0.6pt] (0, 0) rectangle (8.75cm, 3.05cm);
+      \node[anchor=north west, font=\scriptsize\bfseries, text=black!85] at (0.22cm, 2.92cm) {Légende — Repères DH modifiés ($\vect{q} = \vect{0}$)};
+      % Colonne 1
+      \draw[axX] (0.25cm, 2.24cm) -- (0.85cm, 2.24cm);
+      \node[anchor=west, font=\scriptsize] at (0.95cm, 2.24cm) {$\hat{\vect{x}}_i$ : perpendiculaire commune};
+      \draw[axY] (0.25cm, 1.72cm) -- (0.85cm, 1.72cm);
+      \node[anchor=west, font=\scriptsize] at (0.95cm, 1.72cm) {$\hat{\vect{y}}_i = \hat{\vect{z}}_i \times \hat{\vect{x}}_i$ (repère direct)};
+      \draw[axZ] (0.25cm, 1.20cm) -- (0.85cm, 1.20cm);
+      \node[anchor=west, font=\scriptsize] at (0.95cm, 1.20cm) {$\hat{\vect{z}}_i$ : axe de la liaison pivot $J_i$};
+      % Colonne 2
+      \draw[zline] (5.20cm, 2.24cm) -- (5.80cm, 2.24cm);
+      \node[anchor=west, font=\scriptsize] at (5.90cm, 2.24cm) {droite support de $\hat{\vect{z}}_i$};
+      \draw[rotarc] (5.28cm, 1.64cm) arc (-140:-20:0.25cm and 0.16cm);
+      \node[anchor=west, font=\scriptsize] at (5.90cm, 1.72cm) {$\theta_i = q_i + \theta_{i,\text{offset}}$};
+      \filldraw[orig] (5.50cm, 1.20cm) circle (1.9pt);
+      \node[anchor=west, font=\scriptsize] at (5.90cm, 1.20cm) {origine $O_i$ de $\{i\}$};
+      % Note sur O5* correctement contenue dans le cartouche
+      \node[anchor=south west, font=\tiny, text=gray!75!black, text width=8.30cm, align=left] at (0.22cm, 0.12cm)
+        {$^\star$Convention algorithmique : $O_5 = Q_5 \equiv O_4$ ($a_4 = d_5 = 0$) ; le trièdre $\{5\}$ est translaté sur $J_5$ le long de $\hat{\vect{z}}_5$ pour la lisibilité du schéma.};
+    \end{scope}
+
+  \end{tikzpicture}%
+  }
+  \caption{Placement des repères de Denavit--Hartenberg modifiés $\{0\},\dots,\{5\}$ sur le squelette cinématique du SO-101 à $\vect{q} = \vect{0}$ (même projection que la figure~\ref{fig:schema_cinematique}). Les droites d'axes articulaires en pointillés mettent en évidence le décalage de $O_1$ à l'altitude de $J_2$ ($d_1 = \SI{-116.6}{\milli\meter}$) ainsi que l'intersection orthogonale des axes $\hat{\vect{z}}_4$ et $\hat{\vect{z}}_5$ en $O_4$ ($d_4 = \SI{+18.1}{\milli\meter}$). Le repère $\{5\}$, d'origine mathématique $O_5 \equiv O_4$, est décalé sur $J_5$ le long de $\hat{\vect{z}}_5$ afin d'éviter la superposition visuelle avec $\{4\}$.}
+  \label{fig:schema_dh_modifie}
+\end{figure}
+
+À partir de ce placement de repères, le passage rigide de $\{i-1\}$ vers $\{i\}$ s'exprime au moyen des quatre paramètres de Denavit--Hartenberg modifiés :
+\begin{itemize}
+  \item $\alpha_{i-1}$ (\emph{torsion d'axes}) : angle de $\hat{\vect{z}}_{i-1}$ vers $\hat{\vect{z}}_i$ mesuré autour de $\hat{\vect{x}}_{i-1}$ ;
+  \item $a_{i-1}$ (\emph{longueur de segment}) : distance algébrique de $\hat{\vect{z}}_{i-1}$ à $\hat{\vect{z}}_i$ mesurée le long de $\hat{\vect{x}}_{i-1}$ ;
+  \item $d_i$ (\emph{décalage axial}) : distance algébrique de $\hat{\vect{x}}_{i-1}$ à $\hat{\vect{x}}_i$ mesurée le long de $\hat{\vect{z}}_i$ ;
+  \item $\theta_i$ (\emph{angle articulaire}) : angle de $\hat{\vect{x}}_{i-1}$ vers $\hat{\vect{x}}_i$ mesuré autour de $\hat{\vect{z}}_i$, relié à la coordonnée articulaire par $\theta_i(q_i) = q_i + \theta_{i,\text{offset}}$.
+\end{itemize}
+La lecture directe du schéma cinématique (figure~\ref{fig:schema_dh_modifie}) conduit alors à la structure symbolique de la table DH modifiée du SO-101 résumée au tableau~\ref{tab:dh_symbolique}, où les torsions $\alpha_{i-1}$ et les paramètres nuls ($d_3 = 0$, $a_4 = 0$, $d_5 = 0$) découlent immédiatement du parallélisme et de la concourance des axes articulaires.
+
+\begin{table}[H]
+  \centering
+  \caption{Table de Denavit--Hartenberg modifiée symbolique du bras SO-101 déduite du placement des repères de la figure~\ref{fig:schema_dh_modifie}.}
+  \label{tab:dh_symbolique}
+  \small
+  \renewcommand{\arraystretch}{1.2}
+  \begin{tabular}{@{}clcccc@{}}
+    \toprule
+    $i$ & Articulation & $\alpha_{i-1}$ & $a_{i-1}$ & $d_i$ & $\theta_i$ \\
+    \midrule
+    $1$ & \texttt{shoulder\_pan}  & $-\pi$           & $a_0$ & $d_1$ & $\theta_1$ \\
+    $2$ & \texttt{shoulder\_lift} & $+\frac{\pi}{2}$ & $a_1$ & $d_2$ & $\theta_2$ \\
+    $3$ & \texttt{elbow\_flex}    & $0$              & $a_2$ & $0$   & $\theta_3$ \\
+    $4$ & \texttt{wrist\_flex}    & $0$              & $a_3$ & $d_4$ & $\theta_4$ \\
+    $5$ & \texttt{wrist\_roll}    & $+\frac{\pi}{2}$ & $0$   & $0$   & $\theta_5$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+% -----------------------------------------------------------------------------
+\subsection{Algorithme d'extraction automatique de la table DH}\label{subsec:extraction_dh}
+% -----------------------------------------------------------------------------
+
+Plutôt que d'effectuer un relevé manuel sur les plans CAO — démarche sujette aux erreurs de signe et d'arrondi sur des géométries présentant des déports latéraux et des zéros calibrés non triviaux —, la table DH est construite automatiquement par application directe des règles géométriques de la section~\ref{subsec:dh_convention} aux données compilées du modèle MuJoCo (\texttt{robot.data}). L'algorithme procède en trois étapes déterministes :
+
+\begin{enumerate}
+  \item \textbf{Lecture de la géométrie de référence à $\vect{q} = \vect{0}$ (\texttt{extract\_from\_mj}) :} après réinitialisation de l'état (\texttt{mj\_resetData} puis \texttt{mj\_forward}), on extrait dans $\mathcal{R}_w$ la suite des six axes orientés $(\vect{p}_i, \hat{\vect{z}}_i)_{i=0}^{5}$ — l'origine et le vecteur $\hat{\vect{z}}_0$ du site \texttt{baseframe} (\texttt{site\_xpos}, \texttt{site\_xmat}), puis les points d'ancrage et directions unitaires des cinq liaisons pivot (\texttt{xanchor}, \texttt{xaxis}) — ainsi que la pose $(\vect{p}_{\text{ee}}, \mat{R}_{\text{ee}})$ du site \texttt{gripperframe}.
+  \item \textbf{Détermination des repères par perpendiculaire commune (\texttt{frame\_calculation}) :} pour chaque couple d'axes consécutifs $(\hat{\vect{z}}_i, \hat{\vect{z}}_{i+1})$ ($i = 0,\dots,4$), on évalue $\vect{u} = \hat{\vect{z}}_i \times \hat{\vect{z}}_{i+1}$ :
+  \begin{itemize}
+    \item si $\|\vect{u}\| > \varepsilon$ ($\varepsilon = 10^{-6}$, axes gauches ou sécants : paires $(1,2)$ et $(4,5)$), on fixe $\hat{\vect{x}}_i = \vect{u}/\|\vect{u}\|$ et on résout le système linéaire $2 \times 2$ traduisant l'orthogonalité du segment reliant $\vect{p}_i + s\hat{\vect{z}}_i$ à $\vect{p}_{i+1} + t\hat{\vect{z}}_{i+1}$ vis-à-vis de $\hat{\vect{z}}_i$ et $\hat{\vect{z}}_{i+1}$, ce qui fournit directement l'origine $O_i$ et le pied $Q_{i+1}$ ;
+    \item si $\|\vect{u}\| \le \varepsilon$ (axes parallèles ou antiparallèles : paires $(0,1)$, $(2,3)$ et $(3,4)$), on pose $O_i = \vect{p}_i$, on projette orthogonalement $O_i$ sur la droite~$i+1$ pour obtenir $Q_{i+1}$, puis on normalise $\hat{\vect{x}}_i = (Q_{i+1} - O_i)/\|Q_{i+1} - O_i\|$ (avec choix d'une normale arbitraire si les deux droites sont confondues).
+  \end{itemize}
+  Le repère terminal $\{5\}$ hérite ensuite de $O_5 = Q_5$ et $\hat{\vect{x}}_5 = \hat{\vect{x}}_4$.
+  \item \textbf{Calcul algébrique des quatre paramètres (\texttt{dh\_table}) :} pour chaque liaison $i \in \{1,\dots,5\}$, les distances et angles signés s'évaluent par produits scalaires et mixtes :
+  \begin{align}
+    a_{i-1} &= (Q_i - O_{i-1}) \cdot \hat{\vect{x}}_{i-1}, &
+    \alpha_{i-1} &= \operatorname{atan2}\!\Big((\hat{\vect{z}}_{i-1} \times \hat{\vect{z}}_i) \cdot \hat{\vect{x}}_{i-1},\; \hat{\vect{z}}_{i-1} \cdot \hat{\vect{z}}_i\Big), \label{eq:dh_a_alpha} \\
+    d_i &= (O_i - Q_i) \cdot \hat{\vect{z}}_i, &
+    \theta_{i,\text{offset}} &= \operatorname{atan2}\!\Big((\hat{\vect{x}}_{i-1} \times \hat{\vect{x}}_i) \cdot \hat{\vect{z}}_i,\; \hat{\vect{x}}_{i-1} \cdot \hat{\vect{x}}_i\Big). \label{eq:dh_d_theta}
+  \end{align}
+  L'emploi systématique de $\operatorname{atan2}$ garantit la levée d'ambiguïté de signe sur $(-\pi, \pi]$ tout en préservant le conditionnement numérique au voisinage de $0$ et $\pm\pi$.
+\end{enumerate}
+
+Le tableau~\ref{tab:dh_so101} rassemble la table DH modifiée extraite pour le SO-101. Chaque entrée possède une interprétation géométrique immédiate : $\alpha_0 = -\pi$ et $d_1 = \SI{-116.600}{\milli\meter}$ traduisent l'inversion de $\hat{\vect{z}}_1 = -\hat{\vect{z}}_w$ et la surélévation du plan d'épaule ; la paire $(d_2, d_4) = (-18{,}278;\, +18{,}100)\,\si{\milli\meter}$ capture le déport latéral du plan de tangage $(J_2, J_3, J_4)$ hors du plan médian puis son retour sur l'axe de roulis $J_5$ ($y_w = \SI{-0.178}{\milli\meter}$) ; $a_2 = \SI{116.000}{\milli\meter}$ et $a_3 = \SI{135.000}{\milli\meter}$ restituent les longueurs utiles des segments \texttt{upper\_arm} et \texttt{lower\_arm} ; enfin, $a_4 = d_5 = 0$ résulte de la concourance exacte de $\hat{\vect{z}}_4$ et $\hat{\vect{z}}_5$ en $O_4 = O_5$, tandis que les offsets $\theta_{2,\text{offset}}, \theta_{3,\text{offset}}, \theta_{4,\text{offset}}$ reflètent la géométrie intrinsèque du zéro calibré \texttt{new\_calib}.
+
+\begin{table}[H]
+  \centering
+  \caption{Table de Denavit--Hartenberg modifiée extraite automatiquement de \texttt{robot.data} pour le SO-101 à $\vect{q} = \vect{0}$.}
+  \label{tab:dh_so101}
+  \small
+  \begin{tabular}{@{}clrrrrrr@{}}
+    \toprule
+    $i$ & Articulation & $\alpha_{i-1}$ (\si{\radian}) & $\alpha_{i-1}$ (\si{\degree}) & $a_{i-1}$ (\si{\milli\meter}) & $d_i$ (\si{\milli\meter}) & $\theta_{i,\text{offset}}$ (\si{\radian}) & $\theta_{i,\text{offset}}$ (\si{\degree}) \\
+    \midrule
+    1 & \texttt{shoulder\_pan}  & $-3{,}141593$ & $-180{,}0$ & $+38{,}835$ & $-116{,}600$ & $0{,}000000$  & $0{,}00$   \\
+    2 & \texttt{shoulder\_lift} & $+1{,}570796$ & $+90{,}0$  & $+30{,}399$ & $-18{,}278$  & $-1{,}327009$ & $-76{,}03$ \\
+    3 & \texttt{elbow\_flex}    & $0{,}000000$  & $0{,}0$    & $+116{,}000$ & $0{,}000$   & $+1{,}288481$ & $+73{,}83$ \\
+    4 & \texttt{wrist\_flex}    & $0{,}000000$  & $0{,}0$    & $+135{,}000$ & $+18{,}100$ & $-1{,}532268$ & $-87{,}79$ \\
+    5 & \texttt{wrist\_roll}    & $+1{,}570796$ & $+90{,}0$  & $0{,}000$   & $0{,}000$    & $0{,}000000$  & $0{,}00$   \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+% -----------------------------------------------------------------------------
+\subsection{Évaluation analytique de la pose effecteur (\texttt{forward(q)})}\label{subsec:forward_se3}
+% -----------------------------------------------------------------------------
+
+En robotique sérielle, la pose d'un repère $\{b\}$ par rapport à un repère $\{a\}$ est représentée par une matrice de transformation homogène $\mat{T}_b^a \in \SE$, et la composition de changements de repères successifs le long d'une chaîne ouverte s'effectue par simple produit matriciel (post-multiplication dans les repères mobiles successifs). Dans la convention DH modifiée, le passage élémentaire de $\{i-1\}$ vers $\{i\}$ se factorise en quatre mouvements rigides :
+\begin{equation}
+  \begin{aligned}
+    \mat{T}_i^{i-1}(\theta_i)
+    &= \operatorname{Rot}_x(\alpha_{i-1})\,\operatorname{Trans}_x(a_{i-1})\,\operatorname{Rot}_z(\theta_i)\,\operatorname{Trans}_z(d_i) \\[4pt]
+    &= \begin{bmatrix}
+         \cos\theta_i & -\sin\theta_i & 0 & a_{i-1} \\
+         \sin\theta_i \cos\alpha_{i-1} & \cos\theta_i \cos\alpha_{i-1} & -\sin\alpha_{i-1} & -d_i \sin\alpha_{i-1} \\
+         \sin\theta_i \sin\alpha_{i-1} & \cos\theta_i \sin\alpha_{i-1} & \cos\alpha_{i-1} & d_i \cos\alpha_{i-1} \\
+         0 & 0 & 0 & 1
+       \end{bmatrix},
+  \end{aligned}
+\end{equation}
+où l'angle total dépend linéairement de la coordonnée articulaire courante : $\theta_i(q_i) = q_i + \theta_{i,\text{offset}}$.
+
+Pour toute configuration articulaire $\vect{q} \in \R^5$, la fonction \texttt{forward(q)} évalue la pose complète du repère effecteur \texttt{gripperframe} dans le repère monde en chaînant les cinq transformations articulaires encadrées par deux transformations rigides constantes aux extrémités :
+\begin{equation}\label{eq:fk_chain}
+  \mat{T}_{\text{ee}}^{\text{world}}(\vect{q})
+  = \mat{T}_{0}^{\text{world}}
+    \left(\prod_{i=1}^{5} \mat{T}_i^{i-1}\!\big(q_i + \theta_{i,\text{offset}}\big)\right)
+    \mat{T}_{\text{ee}}^{5}.
+\end{equation}
+Les deux matrices aux bornes jouent un rôle structurel précis :
+\begin{itemize}
+  \item $\mat{T}_{0}^{\text{world}} \in \SE$ situe le repère de base DH $\{0\}$ dans $\mathcal{R}_w$. Ici $\{0\} \equiv \mathcal{R}_w$ ($\mat{T}_{0}^{\text{world}} = \mat{I}_4$), mais conserver explicitement ce facteur rend le modèle directement transférable à une implantation arbitraire du bras.
+  \item $\mat{T}_{\text{ee}}^{5} = \big(\mat{T}_{5}^{\text{world}}(\vect{0})\big)^{-1}\mat{T}_{\text{ee}}^{\text{world}}(\vect{0}) \in \SE$ exprime la pose fixe de \texttt{gripperframe} dans le dernier repère DH $\{5\}$. Elle absorbe à la fois le déport longitudinal de $\SI{-159.23}{\milli\meter}$ selon $\hat{\vect{z}}_5$ (somme des $\SI{61.10}{\milli\meter}$ séparant $O_5 \equiv O_4$ de l'ancrage de $J_5$ et des $\SI{98.45}{\milli\meter}$ entre $J_5$ et \texttt{gripperframe}), le faible décalage transverse $(-7{,}90;\, +0{,}17)\,\si{\milli\meter}$ ainsi que l'inclinaison structurale de $\SI{2.79}{\degree}$ autour de $\hat{\vect{x}}_{\text{ee}}$ identifiée à la section~\ref{subsec:cinematique_so101}.
+\end{itemize}
+
+\noindent\textit{Remarque d'implémentation :} dans cette première version (\texttt{fk\_from\_dh.py}), $\mat{T}_{0}^{\text{world}}$ et $\mat{T}_{\text{ee}}^{5}$ sont recalculées à chaque appel (d'où un temps moyen de \SI{71.7}{\micro\second}/évaluation en Python/NumPy contre \SI{23.5}{\micro\second} pour le noyau C de \texttt{mj\_forward}). Leur pré-calcul et l'exposition des poses intermédiaires $\mat{T}_i^{\text{world}}(\vect{q})$ seront mis en place dès le jalon suivant pour alimenter efficacement le calcul de la Jacobienne et des solveurs d'IK.
+
+% -----------------------------------------------------------------------------
+\subsection{Validation croisée face à MuJoCo}\label{subsec:validation_fk}
+% -----------------------------------------------------------------------------
+
+\paragraph{Protocole et métriques.}
+L'implémentation analytique~\eqref{eq:fk_chain} est confrontée à l'oracle cinématique de MuJoCo (\texttt{mj\_forward} évalué sur \texttt{site\_xpos} et \texttt{site\_xmat} du site \texttt{gripperframe}) via le script reproductible \texttt{validate\_fk\_dh.py}. La validation combine trois épreuves complémentaires :
+\begin{enumerate}
+  \item \textbf{Échantillonnage de Monte Carlo :} $N = 10\,000$ configurations tirées uniformément dans les butées articulaires $[q_{i,\min}, q_{i,\max}]$ avec graine fixe (\texttt{seed = 42}) ;
+  \item \textbf{Cas limites déterministes :} quatre configurations remarquables ($\vect{q} = \vect{0}$, configuration de repos \texttt{home}, butées minimales $\vect{q}_{\min}$ et maximales $\vect{q}_{\max}$) ;
+  \item \textbf{Trajectoire articulaire continue :} $250$~points échantillonnés sur $t \in [0, 1]$ le long d'une combinaison sinusoïdale multi-fréquentielle lisse balayant l'intérieur de l'espace articulaire.
+\end{enumerate}
+Sur chaque configuration, l'écart est quantifié par la norme euclidienne en position $e_p = \|\vect{p}_{\text{FK}} - \vect{p}_{\text{MJ}}\|_2$ et par la distance géodésique sur $\SO$, $e_R \in [0, \pi]$. Afin d'éviter la perte de précision catastrophique d'$\arccos$ au voisinage de $0$, $e_R$ est évaluée à partir de $\mat{R}_{\text{err}} = \mat{R}_{\text{FK}}^\top \mat{R}_{\text{MJ}}$ par :
+\begin{equation}
+  e_R = \operatorname{atan2}\!\left(
+    \tfrac{1}{2}\,\big\|\big(\mat{R}_{\text{err}} - \mat{R}_{\text{err}}^\top\big)^{\vee}\big\|_2,\;
+    \tfrac{1}{2}\big(\operatorname{tr}(\mat{R}_{\text{err}}) - 1\big)
+  \right),
+\end{equation}
+où $(\cdot)^{\vee}$ extrait le vecteur axial d'une matrice antisymétrique $3 \times 3$. Le seuil de validation requis est fixé à $\num{1e-9}\,\si{\meter}$ en position et $\num{1e-9}\,\si{\radian}$ en orientation.
+
+\paragraph{Résultats quantitatifs.}
+Le tableau~\ref{tab:fk_validation} synthétise les statistiques sur les $10\,000$ configurations aléatoires ainsi que les quatre cas limites. Sur l'ensemble des tests, les erreurs maximales atteignent $\num{1.222e-15}\,\si{\meter}$ en position et $\num{3.856e-15}\,\si{\radian}$ en orientation — soit près de \textbf{six ordres de grandeur} en dessous du seuil d'acceptation.
+
+\begin{table}[H]
+  \centering
+  \caption{Validation croisée de la cinématique directe analytique face à \texttt{mj\_forward} : statistiques sur $N = 10\,000$ tirages uniformes (\texttt{seed = 42}) et cas limites déterministes.}
+  \label{tab:fk_validation}
+  \small
+  \begin{tabular}{@{}lrrrr@{}}
+    \toprule
+    \textbf{Validation statistique ($N = 10\,000$)} & Médiane & Percentile~99 & Maximum & Seuil \\
+    \midrule
+    Erreur de position $e_p$ (\si{\meter}) & \num{6.163e-16} & \num{1.071e-15} & \num{1.222e-15} & \num{1e-9} \\
+    Erreur d'orientation $e_R$ (\si{\radian}) & \num{2.513e-15} & \num{3.401e-15} & \num{3.856e-15} & \num{1e-9} \\
+    \midrule
+    \textbf{Cas limites déterministes} & $\vect{q} = \vect{0}$ & \texttt{home} & $\vect{q}_{\min}$ & $\vect{q}_{\max}$ \\
+    \midrule
+    Erreur de position $e_p$ (\si{\meter}) & \num{7.346e-16} & \num{5.744e-16} & \num{2.793e-16} & \num{2.353e-16} \\
+    Erreur d'orientation $e_R$ (\si{\radian}) & \num{2.524e-15} & \num{2.661e-15} & \num{2.197e-15} & \num{2.245e-15} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{Analyse des graphiques de validation.}
+Les figures~\ref{fig:fk_traj_3d} à~\ref{fig:fk_err_traj} confirment visuellement et statistiquement l'équivalence exacte entre le modèle DH implémenté et le moteur physique :
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.80\linewidth]{fig1_trajectoire_3d.png}
+  \caption{Superposition en 3D de la trajectoire de \texttt{gripperframe} calculée par la FK DH modifiée (pointillés rouges) et par MuJoCo \texttt{mj\_forward} (trait plein noir), avec représentation de sept trièdres orientés sur fond d'un échantillon de $2\,500$~points de l'espace de travail.}
   \label{fig:fk_traj_3d}
 \end{figure}
+
+\begin{itemize}
+  \item \textbf{Cohérence géométrique 3D (figure~\ref{fig:fk_traj_3d}) :} sur l'ensemble de la courbe spatiale parcourant l'enveloppe atteignable du robot (dôme quasi hémisphérique centré au-dessus de \texttt{baseframe}), la trajectoire prédite par \texttt{forward(q)} se superpose de façon visuellement indiscernable à celle de MuJoCo. Les trièdres tracés à sept instants clés évoluent régulièrement le long des inversions d'attitude du poignet, confirmant la cohérence de la composition des rotations et du calage terminal $\mat{T}_{\text{ee}}^{5}$.
+  \item \textbf{Distribution des erreurs à la précision machine (figure~\ref{fig:fk_err_dist}) :} les deux histogrammes en échelle $\log_{10}$ sont unimodaux, très resserrés (largeur inférieure à une décade) et totalement dépourvus de valeurs aberrantes sur $10\,000$ configurations indépendantes. Les ordres de grandeur observés ($\sim 6 \times 10^{-16}\,\si{\meter}$ et $\sim 2{,}5 \times 10^{-15}\,\si{\radian}$) correspondent au bruit d'arrondi irréductible en virgule flottante IEEE~754 double précision ($\varepsilon_{\text{mach}} \approx \num{2.22e-16}$) accumulé au fil des sept produits matriciels de $\SE$ et de la conversion interne quaternions $\leftrightarrow$ matrices de rotation dans MuJoCo. L'absence totale de biais résiduel exclut toute erreur de convention, de signe d'axe ou d'offset articulaire.
+  \item \textbf{Stationnarité le long d'une trajectoire continue (figure~\ref{fig:fk_err_traj}) :} sur les $250$~points de $\vect{q}(t)$, $e_p(t)$ demeure confinée dans $[\num{6.9e-17},\, \num{9.9e-16}]\,\si{\meter}$ et $e_R(t)$ dans $[\num{1.4e-15},\, \num{3.5e-15}]\,\si{\radian}$, soit six décades sous le seuil requis. L'absence de dérive temporelle ou de pic ponctuel lors des passages d'angles critiques valide simultanément la continuité du modèle DH et la stabilité numérique de la métrique géodésique par $\operatorname{atan2}$.
+\end{itemize}
 
 \begin{figure}[H]
   \centering
   \includegraphics[width=0.98\linewidth]{fig2_distribution_erreurs.png}
-  \caption{Distribution en échelle $\log_{10}$ des erreurs de position et d'orientation géodésique sur $N = 10\,000$ configurations aléatoires : l'ensemble des tirages se situe à la précision machine ($\sim 10^{-15}$).}
+  \caption{Distribution en échelle $\log_{10}$ des erreurs de position $e_p$ et d'orientation géodésique $e_R$ sur $N = 10\,000$ configurations aléatoires : l'ensemble des tirages se regroupe au plancher de précision machine ($\sim 10^{-15}$), à près de six ordres de grandeur sous le seuil $10^{-9}$.}
   \label{fig:fk_err_dist}
 \end{figure}
 
 \begin{figure}[H]
   \centering
-  \includegraphics[width=0.92\linewidth]{fig3_erreur_trajectoire.png}
-  \caption{Stabilité numérique de $e_p(t)$ et $e_R(t)$ le long d'une trajectoire articulaire continue $\vect{q}(t)$ de 250 points.}
+  \includegraphics[width=0.90\linewidth]{fig3_erreur_trajectoire.png}
+  \caption{Évolution de $e_p(t)$ et $e_R(t)$ le long de la trajectoire articulaire continue $\vect{q}(t)$ (250~points) : les erreurs restent stationnaires au niveau de l'arrondi machine sans discontinuité ni pic singulier.}
   \label{fig:fk_err_traj}
 \end{figure}
 
-\subsection{Espace de travail et degrés de liberté contrôlés (Jalon 1.4)}
-\todo{Caractériser le volume atteignable (coupes 2D/3D) et identifier les 5 degrés de liberté effectivement contrôlables de la pose 6D par le SO-101.}
+% -----------------------------------------------------------------------------
+\subsection{Espace de travail et degrés de liberté contrôlés (Jalon 1.4)}\label{subsec:workspace}
+% -----------------------------------------------------------------------------
+\todo{Caractériser quantitativement l'espace de travail atteignable (coupes 2D/3D, impact des butées articulaires et de la contrainte du plan de table $z = 0$) et identifier formellement les 5~degrés de liberté effectivement contrôlables sur la pose 6D dans $\SE$ par le SO-101.}
 
 % =============================================================================
 \section{Cinématique différentielle et Jacobienne (P2)}
@@ -456,6 +795,10 @@ Le modèle cinématique est validé sur $N = 10\,000$ configurations tirées uni
 % =============================================================================
 \section*{Conclusion}
 % =============================================================================
+
+
+
+\newpage
 
 % =============================================================================
 \appendix
