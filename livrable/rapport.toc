@@ -12,19 +12,23 @@
 \contentsline {paragraph}{Protocole et métriques.}{11}{paragraph*.9}%
 \contentsline {paragraph}{Résultats quantitatifs.}{12}{paragraph*.10}%
 \contentsline {paragraph}{Analyse des graphiques de validation.}{12}{paragraph*.12}%
-\contentsline {subsection}{\numberline {2.5}Espace de travail et degrés de liberté contrôlés (Jalon 1.4)}{14}{subsection.2.5}%
-\contentsline {section}{\numberline {3}Cinématique différentielle et Jacobienne (P2)}{15}{section.3}%
-\contentsline {section}{\numberline {4}Cinématique inverse (P3)}{15}{section.4}%
-\contentsline {section}{\numberline {5}Commande et manipulation scriptée (P4)}{15}{section.5}%
-\contentsline {section}{\numberline {6}Apprentissage par renforcement et Sim2Real (P5--P6)}{15}{section.6}%
-\contentsline {section}{\numberline {7}Apprentissage par imitation, Diffusion Policy et VLA (P7)}{15}{section.7}%
-\contentsline {section}{\numberline {8}Déploiement sur SO-101 réel}{15}{section.8}%
-\contentsline {section}{\numberline {A}Modèle SO-101 et MuJoCo}{16}{appendix.A}%
-\contentsline {subsection}{\numberline {A.1}Architecture des fichiers MJCF (\texttt {so101\_new\_calib.xml} et \texttt {scene.xml})}{16}{subsection.A.1}%
-\contentsline {subsection}{\numberline {A.2}Paramètres inertiels des corps rigides}{16}{subsection.A.2}%
-\contentsline {subsection}{\numberline {A.3}Modèle dynamique des actionneurs \texttt {STS3215} et dissipations articulaires}{17}{subsection.A.3}%
-\contentsline {subsection}{\numberline {A.4}Formulation mathématique de la dynamique et pipeline interne de MuJoCo}{17}{subsection.A.4}%
-\contentsline {paragraph}{Équations d'Euler--Lagrange sous contraintes.}{17}{paragraph*.17}%
-\contentsline {paragraph}{Résolution convexe des contraintes.}{18}{paragraph*.18}%
-\contentsline {paragraph}{Intégration temporelle et amortissement implicite.}{18}{paragraph*.19}%
-\contentsline {paragraph}{Pipeline algorithmique (\texttt {mj\_forward} / \texttt {mj\_step}) et séparation \texttt {MjModel} / \texttt {MjData}.}{18}{paragraph*.20}%
+\contentsline {subsection}{\numberline {2.5}Espace de travail et degrés de liberté contrôlés}{14}{subsection.2.5}%
+\contentsline {paragraph}{Protocole d'échantillonnage et définition.}{14}{paragraph*.16}%
+\contentsline {paragraph}{Caractérisation quantitative et analyse géométrique.}{15}{paragraph*.18}%
+\contentsline {paragraph}{Analyse des 5 degrés de liberté contrôlés dans $\mathrm {SE}(3)$.}{17}{paragraph*.21}%
+\contentsline {paragraph}{Distinction \emph {reachable} / \emph {dexterous workspace} et dextérité en tangage.}{18}{paragraph*.23}%
+\contentsline {section}{\numberline {3}Cinématique différentielle et Jacobienne (P2)}{20}{section.3}%
+\contentsline {section}{\numberline {4}Cinématique inverse (P3)}{20}{section.4}%
+\contentsline {section}{\numberline {5}Commande et manipulation scriptée (P4)}{20}{section.5}%
+\contentsline {section}{\numberline {6}Apprentissage par renforcement et Sim2Real (P5--P6)}{20}{section.6}%
+\contentsline {section}{\numberline {7}Apprentissage par imitation, Diffusion Policy et VLA (P7)}{20}{section.7}%
+\contentsline {section}{\numberline {8}Déploiement sur SO-101 réel}{20}{section.8}%
+\contentsline {section}{\numberline {A}Modèle SO-101 et MuJoCo}{21}{appendix.A}%
+\contentsline {subsection}{\numberline {A.1}Architecture des fichiers MJCF (\texttt {so101\_new\_calib.xml} et \texttt {scene.xml})}{21}{subsection.A.1}%
+\contentsline {subsection}{\numberline {A.2}Paramètres inertiels des corps rigides}{21}{subsection.A.2}%
+\contentsline {subsection}{\numberline {A.3}Modèle dynamique des actionneurs \texttt {STS3215} et dissipations articulaires}{22}{subsection.A.3}%
+\contentsline {subsection}{\numberline {A.4}Formulation mathématique de la dynamique et pipeline interne de MuJoCo}{22}{subsection.A.4}%
+\contentsline {paragraph}{Équations d'Euler--Lagrange sous contraintes.}{22}{paragraph*.26}%
+\contentsline {paragraph}{Résolution convexe des contraintes.}{23}{paragraph*.27}%
+\contentsline {paragraph}{Intégration temporelle et amortissement implicite.}{23}{paragraph*.28}%
+\contentsline {paragraph}{Pipeline algorithmique (\texttt {mj\_forward} / \texttt {mj\_step}) et séparation \texttt {MjModel} / \texttt {MjData}.}{23}{paragraph*.29}%

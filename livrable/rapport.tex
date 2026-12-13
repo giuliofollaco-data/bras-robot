@@ -758,9 +758,110 @@ Les figures~\ref{fig:fk_traj_3d} à~\ref{fig:fk_err_traj} confirment visuellemen
 \end{figure}
 
 % -----------------------------------------------------------------------------
-\subsection{Espace de travail et degrés de liberté contrôlés (Jalon 1.4)}\label{subsec:workspace}
+\subsection{Espace de travail et degrés de liberté contrôlés}\label{subsec:workspace}
 % -----------------------------------------------------------------------------
-\todo{Caractériser quantitativement l'espace de travail atteignable (coupes 2D/3D, impact des butées articulaires et de la contrainte du plan de table $z = 0$) et identifier formellement les 5~degrés de liberté effectivement contrôlables sur la pose 6D dans $\SE$ par le SO-101.}
+
+La cinématique directe validée à la précision machine permet de caractériser l'enveloppe opérationnelle du SO-101 avant d'aborder la cinématique différentielle et la résolution inverse. Deux questions structurent cette analyse : quel volume de l'espace cartésien $\R^3$ est effectivement atteignable par \texttt{gripperframe} compte tenu des butées articulaires et du plateau de travail, et quels degrés de liberté de la pose complète dans $\SE$ sont indépendamment contrôlables par une architecture 5R ?
+
+\paragraph{Protocole d'échantillonnage et définition.}
+L'espace de travail atteignable (\emph{reachable workspace}) est défini comme l'image du pavé articulaire admissible par la composante positionnelle de la cinématique directe :
+\begin{equation}
+  \mathcal{W} = \left\{ \vect{p}_{\text{ee}}^{\text{world}}(\vect{q}) \in \R^3 \;\middle|\; \vect{q} \in \prod_{i=1}^{5} [q_{i,\min},\, q_{i,\max}] \right\}.
+\end{equation}
+En raison du couplage non linéaire des butées des cinq liaisons (tableau~\ref{tab:joints_so101}) et des déports internes du bras, $\mathcal{W}$ n'admet pas de paramétrisation analytique simple. Il est estimé par méthode de Monte Carlo (\texttt{workspace.py} et \texttt{export\_workspace\_figures.py}) sur $N = 100\,000$ configurations tirées uniformément et indépendamment dans les limites articulaires (\texttt{seed = 42}), évaluées via \texttt{forward(q)}. Afin de refléter la scène expérimentale (section~\ref{subsec:modele_so101}), on distingue l'enveloppe cinématique libre $\mathcal{W}$ de l'espace de travail utile au-dessus du plan de table $\mathcal{W}_{z \ge 0} = \{ \vect{p} \in \mathcal{W} \mid z \ge 0 \}$.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.92\linewidth]{fig4_workspace_3d.png}
+  \caption{Visualisation 3D de l'espace de travail atteignable $\mathcal{W}$ du bras SO-101 estimé par échantillonnage de Monte Carlo ($N = 100\,000$, \texttt{seed = 42}, rendu PyVista), coloré selon la distance radiale $r = \|\vect{p}_{\text{ee}}\|_2$ à l'origine base. Le maillage du manipulateur est représenté à la configuration de référence $\vect{q} = \vect{0}$ sur le plan de table semi-transparent ($z = 0$).}
+  \label{fig:workspace_3d}
+\end{figure}
+
+\paragraph{Caractérisation quantitative et analyse géométrique.}
+Le tableau~\ref{tab:workspace_stats} regroupe les bornes géométriques extraites des $100\,000$ tirages, tandis que les figures~\ref{fig:workspace_3d} et~\ref{fig:workspace_coupes} en donnent respectivement une vue volumique 3D et quatre coupes et projections orthogonales (demi-épaisseur de tranche $\varepsilon = \SI{10}{\milli\meter}$).
+
+\begin{table}[H]
+  \centering
+  \caption{Caractérisation quantitative de l'espace de travail atteignable du SO-101 ($N = 100\,000$ tirages uniformes, \texttt{seed = 42}) : enveloppe cinématique libre $\mathcal{W}$ et sous-espace utile au-dessus de la table $\mathcal{W}_{z \ge 0}$.}
+  \label{tab:workspace_stats}
+  \small
+  \begin{tabular}{@{}lcc@{}}
+    \toprule
+    Grandeur géométrique & Enveloppe libre $\mathcal{W}$ & Espace utile $\mathcal{W}_{z \ge 0}$ ($75{,}1\,\%$) \\
+    \midrule
+    Étendue longitudinale $X$ (\si{\meter})     & $[-0{,}337,\; +0{,}479]$ & $[-0{,}337,\; +0{,}479]$ \\
+    Étendue latérale $Y$ (\si{\meter})          & $[-0{,}439,\; +0{,}439]$ & $[-0{,}439,\; +0{,}439]$ \\
+    Étendue verticale $Z$ (\si{\meter})         & $[-0{,}224,\; +0{,}527]$ & $[0{,}000,\; +0{,}527]$  \\
+    Rayon 3D $\|\vect{p}_{\text{ee}}\|_2$ (\si{\meter})  & $[0{,}005,\; 0{,}546]$   & $[0{,}006,\; 0{,}546]$   \\
+    Rayon horizontal $\sqrt{x^2 + y^2}$ (\si{\meter})    & $[0{,}001,\; 0{,}479]$   & $[0{,}001,\; 0{,}479]$   \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.98\linewidth]{fig5_workspace_coupes_2d.png}
+  \caption{Coupes orthogonales (demi-épaisseur $\pm\SI{10}{\milli\meter}$) et emprise horizontale utile de l'espace de travail du SO-101 ($N = 100\,000$, \texttt{seed = 42}) : (a)~coupe sagittale $(X, Z)$ avec superposition du squelette à $\vect{q} = \vect{0}$ ; (b)~coupe frontale $(Y, Z)$ ; (c)~coupe horizontale $(X, Y)$ à l'altitude du plan d'épaule ($Z = \SI{0.12}{\meter}$) ; (d)~projection horizontale des configurations situées au-dessus de la table ($Z \ge 0$, colorée selon l'altitude $Z$).}
+  \label{fig:workspace_coupes}
+\end{figure}
+
+Quatre propriétés structurelles majeures se dégagent de ces visualisations :
+\begin{itemize}
+  \item \textbf{Enveloppe en dôme quasi sphérique et portée maximale :} le bras déploie une coquille centrée autour de l'axe de base ($x_1 = \SI{38.8}{\milli\meter}$, $z_2 = \SI{116.6}{\milli\meter}$), de portée maximale $\|\vect{p}_{\text{ee}}\|_{\max} = \SI{0.546}{\meter}$, avec une extension avant atteignant $X_{\max} = \SI{0.479}{\meter}$ et une altitude maximale $Z_{\max} = \SI{0.527}{\meter}$ bras tendu vers le haut — en accord direct avec la somme des longueurs des segments (\texttt{upper\_arm} $\SI{116}{\milli\meter}$, \texttt{lower\_arm} $\SI{135}{\milli\meter}$, poignet--effecteur $\SI{159}{\milli\meter}$ au-delà de l'épaule).
+  \item \textbf{Asymétrie avant/arrière et secteur mort en azimut :} la coupe sagittale (figure~\ref{fig:workspace_coupes}a) et la coupe horizontale au plan d'épaule (figure~\ref{fig:workspace_coupes}c) mettent en évidence un fort déséquilibre longitudinal ($X_{\max} = +0{,}479\,\si{\meter}$ contre $X_{\min} = -0{,}337\,\si{\meter}$) ainsi qu'un secteur angulaire interdit à l'arrière du socle. Cette troncature résulte directement des butées de \texttt{shoulder\_pan} ($q_1 \in [-110{,}0^\circ,\, +110{,}0^\circ]$, soit un balayage total de $220^\circ$), conjuguées au déport initial vers l'avant de la colonne d'épaule ($a_0 + a_1 = \SI{69.2}{\milli\meter}$). L'arrière ($X < 0$) demeure néanmoins partiellement accessible par basculement du bras au-dessus de la verticale via $q_2$ et $q_3$.
+  \item \textbf{Quasi-symétrie latérale :} la coupe frontale (figure~\ref{fig:workspace_coupes}b) présente une symétrie remarquable en $Y \in [-0{,}439,\, +0{,}439]\,\si{\meter}$. Bien que le plan de tangage $(J_2, J_3, J_4)$ soit déporté latéralement de $d_2 = \SI{-18.3}{\milli\meter}$, ce décalage est compensé au poignet par $d_4 = \SI{+18.1}{\milli\meter}$, ce qui recentre quasi parfaitement l'effecteur dans le plan médian.
+  \item \textbf{Impact de la contrainte du plan de table ($z \ge 0$) :} en cinématique libre, $24{,}9\,\%$ des tirages ($24\,926$ configurations) plongent sous le plateau jusqu'à $Z_{\min} = \SI{-0.224}{\meter}$ (zone grisée sur les figures~\ref{fig:workspace_coupes}a--b). L'espace utile $\mathcal{W}_{z \ge 0}$ regroupe ainsi $75{,}1\,\%$ des tirages ($75\,074$ points) et dessine au sol une emprise en croissant centrée devant la base (figure~\ref{fig:workspace_coupes}d). Cette statistique souligne que la détection de collision avec la table et le filtrage des cibles par $z \ge z_{\text{marge}} > 0$ seront indispensables lors de la génération de cibles d'IK (section~4) et d'apprentissage par renforcement (section~6), d'autant que l'analyse purement cinématique présentée ici n'exclut pas encore les auto-collisions entre segments.
+\end{itemize}
+
+\paragraph{Analyse des 5 degrés de liberté contrôlés dans $\SE$.}
+L'espace des poses cartésiennes $\SE$ est de dimension~6 (3~translations et 3~rotations), alors que le SO-101 ne possède que $n = 5$ articulations motrices. L'examen de la chaîne cinématique (tableau~\ref{tab:dh_symbolique}) établit la partition exacte entre les 5~degrés de liberté indépendants et le degré de liberté structurellement contraint :
+\begin{enumerate}
+  \item \textbf{Position 3D $\vect{p}_{\text{ee}} = (x, y, z)^\top$ (3~DDL) :} la base $q_1$ (\texttt{shoulder\_pan}) fixe le plan vertical d'évolution du bras (azimut $\psi$), tandis que la sous-chaîne planaire 3R formée par les trois axes parallèles $(J_2, J_3, J_4)$ positionne librement l'effecteur en portée radiale et en altitude $(\rho, z)$ dans ce plan.
+  \item \textbf{Tangage (\emph{pitch}) de l'axe d'approche (1~DDL) :} dans ce plan vertical, les trois articulations $(q_2, q_3, q_4)$ apportent 3~DDL pour 2~coordonnées $(\rho, z)$ ; le degré de liberté excédentaire contrôle librement l'inclinaison de l'axe d'approche $\hat{\vect{x}}_{\text{ee}}$ (fonction affine de $q_2 + q_3 + q_4$).
+  \item \textbf{Roulis (\emph{roll}) autour de l'axe d'approche (1~DDL) :} l'articulation terminale $q_5$ (\texttt{wrist\_roll}), d'axe $\hat{\vect{z}}_5$ colinéaire à $-\hat{\vect{x}}_{\text{ee}}$, fait pivoter les mors autour de la direction d'approche (course de $320^\circ$) avec un couplage positionnel négligeable (excentricité résiduelle de $\SI{7.9}{\milli\meter}$ issue de $\mat{T}_{\text{ee}}^{5}$).
+\end{enumerate}
+
+En contrepartie, le \textbf{lacet (\emph{yaw})} de l'effecteur dans le plan horizontal est structurellement verrouillé par la géométrie 5~DDL du bras : il demeure couplé à l'azimut de la position cible $(x, y)$ via $q_1$. Sauf au voisinage singulier de l'axe vertical de $J_1$, l'axe d'approche $\hat{\vect{x}}_{\text{ee}}$ reste confiné dans le demi-plan vertical passant par $J_1$ et la cible ; le manipulateur ne peut donc pas aborder un point $(x, y, z)$ sous une incidence latérale arbitraire.
+
+La figure~\ref{fig:analyse_5ddl} (\texttt{export\_dof\_analysis\_figure.py}, $N = 200\,000$, \texttt{seed = 42}) confirme empiriquement cette décomposition :
+\begin{itemize}
+  \item sur l'ensemble des $137\,648$ configurations éloignées de la singularité axiale ($\rho_{J_1} > \SI{80}{\milli\meter}$, $\|\hat{\vect{x}}_{\text{ee},xy}\| > 0{,}25$), les couples $(\psi_{\text{pos}}, \psi_{\text{ee}})$ s'effondrent sur les droites $\psi_{\text{ee}} \approx \psi_{\text{pos}}$ (bras déployé) et $\psi_{\text{ee}} \approx \psi_{\text{pos}} \pm 180^\circ$ (poignet replié), avec un écart résiduel limité à $\sigma = 1{,}85^\circ$ (P95 $= 3{,}68^\circ$), attribuable aux seuls déports internes (figure~\ref{fig:analyse_5ddl}a) ;
+  \item projetés dans le plan horizontal $(X, Y)$, les axes d'approche $\hat{\vect{x}}_{\text{ee}}$ restent strictement radiaux vis-à-vis de $J_1$ (figure~\ref{fig:analyse_5ddl}b) ;
+  \item à l'inverse, au voisinage d'une position quasi fixée $\vect{p}^* = (0{,}25;\, 0;\, 0{,}15)\,\si{\meter}$ ($\|\vect{p} - \vect{p}^*\|_2 \le \SI{30}{\milli\meter}$, $101$ tirages), le couple $(\theta_{\text{pitch}}, \phi_{\text{roll}})$ balaye une région 2D étendue ($[-71{,}8^\circ,\, +20{,}4^\circ] \times [-159{,}0^\circ,\, +158{,}3^\circ]$) tandis que le lacet demeure bloqué (médiane $|\Delta\psi| = 1{,}43^\circ$, figure~\ref{fig:analyse_5ddl}c).
+\end{itemize}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{fig6_analyse_5ddl.png}
+  \caption{Validation empirique de la structure 5~DDL du SO-101 dans $\SE$ ($N = 200\,000$, \texttt{seed = 42}) : (a)~effondrement du lacet $\psi_{\text{ee}}$ sur l'azimut radial $\psi_{\text{pos}}$ (modulo $180^\circ$) ; (b)~alignement radial des projections horizontales de $\hat{\vect{x}}_{\text{ee}}$ depuis l'axe $J_1$ ; (c)~indépendance du tangage $\theta_{\text{pitch}}$ et du roulis $\phi_{\text{roll}}$ à position quasi fixée autour de $\vect{p}^*$, à lacet quasiment constant.}
+  \label{fig:analyse_5ddl}
+\end{figure}
+
+\paragraph{Distinction \emph{reachable} / \emph{dexterous workspace} et dextérité en tangage.}
+En robotique, le \emph{reachable workspace} $\mathcal{W}$ (positions atteignables sous au moins une orientation) doit être distingué du \textbf{\emph{dexterous workspace}} $\mathcal{W}_{\text{dext}}$, défini comme l'ensemble des positions atteignables sous \emph{toute} orientation de $\SO$ :
+\begin{equation}
+  \mathcal{W}_{\text{dext}}
+  = \left\{ \vect{p} \in \R^3 \;\middle|\; \forall \mat{R} \in \SO,\; \exists \vect{q} \in \mathcal{Q},\; \mat{T}_{\text{ee}}^{\text{world}}(\vect{q}) = (\mat{R}, \vect{p}) \right\}.
+\end{equation}
+Pour le SO-101, $\mathcal{W}_{\text{dext}} = \varnothing$ de manière exacte : le couplage structurel du lacet ($n = 5 < 6$) exclut par construction un recouvrement complet de $\SO$, indépendamment même des butées articulaires finies.
+
+Pour caractériser les régions les plus permissives en orientation, il convient donc de mesurer la \textbf{dextérité locale sur les 2~DDL d'orientation contrôlables}. Comme le roulis $q_5$ est quasi découplé de la position (amplitude $\sim 320^\circ$ uniforme sur $\mathcal{W}$), la marge d'orientation disponible en un point dépend essentiellement de l'amplitude de tangage $\Delta\theta_{\text{sag}}(\rho, z)$ atteignable dans le plan sagittal issu de $J_1$ — grandeur invariante par rotation de $q_1$. La figure~\ref{fig:dexterous_workspace} (\texttt{export\_dexterous\_workspace\_figure.py}, $N = 250\,000$, \texttt{seed = 42}) représente cette carte de dextérité (pas de grille $\SI{14}{\milli\meter}$) ainsi que les emprises fonctionnelles correspondantes au-dessus de la table.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.98\linewidth]{fig7_dexterous_workspace.png}
+  \caption{Dextérité en orientation et sous-espaces fonctionnels du SO-101 ($N = 250\,000$, \texttt{seed = 42}) : (a)~carte de chaleur de l'amplitude de tangage $\Delta\theta_{\text{sag}}(\rho, z)$ dans le plan sagittal (étendue circulaire exacte sur $S^1$, cellules de $\SI{14}{\milli\meter}$) ; (b)~comparaison dans le plan $(X, Y)$ pour $Z \ge 0$ entre le \emph{reachable workspace} $\mathcal{W}_{z \ge 0}$ et les zones compatibles avec une prise horizontale ($|\theta_{\text{sag}}| \le 15^\circ$) ou verticale par le dessus ($|\theta_{\text{sag}} + 90^\circ| \le 15^\circ$).}
+  \label{fig:dexterous_workspace}
+\end{figure}
+
+Trois nuances pratiques ressortent de cette cartographie :
+\begin{itemize}
+  \item \textbf{Contraste fort entre frontière atteignable et cœur permissif :} sur le bord extérieur de $\mathcal{W}$ (bras tendu), $\Delta\theta_{\text{sag}} \to 0^\circ$ : la position reste atteignable mais n'offre aucune liberté d'orientation. Au-dessus de la table ($z \ge 0$), l'amplitude médiane s'établit à $87{,}1^\circ$ (maximum $185{,}0^\circ$), et seuls $39{,}2\,\%$ de la surface sagittale offrent au moins $90^\circ$ de débattement en tangage (couronne intermédiaire).
+  \item \textbf{Différenciation des zones de forte dextérité :} la carte fait apparaître deux poches dépassant $135^\circ$ — l'une en hauteur au-dessus de l'épaule ($z \approx 0{,}33\text{--}0{,}41\,\si{\meter}$), l'autre à proximité immédiate du socle ($\rho < \SI{0.12}{\meter}$, $z \approx 0\text{--}0{,}05\,\si{\meter}$). Cette dernière reste toutefois en partie théorique en cinématique libre en raison des risques d'auto-collision avec la colonne de base ; la zone opérationnelle la plus exploitable se situe donc dans l'arc intermédiaire ($\rho \approx 0{,}15\text{--}0{,}32\,\si{\meter}$), qui concilie marge de tangage ($\sim 80^\circ\text{--}120^\circ$) et dégagement mécanique.
+  \item \textbf{Contraction de l'emprise sous contrainte d'orientation de préhension :} la figure~\ref{fig:dexterous_workspace}b illustre l'écart direct entre \emph{reachable workspace} et espace utile orienté. Alors qu'une approche horizontale ($|\theta_{\text{sag}}| \le 15^\circ$) conserve presque toute la portée ($\rho \le \SI{0.441}{\meter}$, $20{,}4\,\%$ des tirages de $\mathcal{W}_{z \ge 0}$), une prise verticale par le dessus ($|\theta_{\text{sag}} + 90^\circ| \le 15^\circ$) se restreint à un croissant frontal nettement plus compact ($\rho \le \SI{0.321}{\meter}$, $2{,}3\,\%$ des tirages).
+\end{itemize}
+
+Ces propriétés conditionnent directement la suite du travail : la Jacobienne géométrique $\mat{J}(\vect{q}) \in \R^{6 \times 5}$ (section~3) étant de rang au plus~5, toute tâche d'IK en pose complète 6D est génériquement sur-contrainte. Les solveurs d'IK (section~4) cibleront donc soit la \textbf{position 3D seule} (libérant 2~DDL de redondance dans le noyau de $\mat{J}_v \in \R^{3 \times 5}$), soit une \textbf{tâche 5D compatible} (position 3D, tangage et roulis), avec un échantillonnage des cibles restreint à l'emprise utile et dextre identifiée ci-dessus pour l'évaluation des contrôleurs et l'apprentissage par renforcement (sections~4 à~6).
 
 % =============================================================================
 \section{Cinématique différentielle et Jacobienne (P2)}
