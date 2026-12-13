@@ -22,7 +22,7 @@ import matplotlib.pyplot as plt
 import mujoco
 import numpy as np
 
-import fk_from_dh
+import kinematics.forward_kinematics.OLD.fk_from_dh as fk_from_dh
 
 
 SEED = 42
