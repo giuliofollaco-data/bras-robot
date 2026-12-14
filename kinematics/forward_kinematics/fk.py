@@ -167,7 +167,7 @@ def forward(q, dh, T0, T_ee, keep_intermediate=False):
         raise ValueError(f"Paramètre angulaire incohérent : q.shape={q.shape}, attendu ({n},)")
 
     T = T0.copy()
-    transforms = [T] if keep_intermediate else None
+    transforms = [] if keep_intermediate else None
 
     for i in range(n):
         alpha, a, d, theta = dh[i]

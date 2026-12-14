@@ -69,3 +69,8 @@ Indique **où** (fichier, ligne) et **pourquoi** ça échoue. **Ne corrige pas**
 ## Format des réponses
 - En français, direct, concis, technique.
 - Pas de formules de politesse ni d'encouragements génériques.
+
+## Accès à mes notes manuscrites
+- Je prend des notes tout au long du projet via Goodnotes
+- Lorsque tu me poses une question mathématique ou théorique, plutôt que de m'embêter à l'écrire au clavier, je te ferais une note manuscrite avec la réponse si je juge question est pertinente.
+- Tu as accès aux fichiers pdf automatiquement mis à jours via le chemin G:\Mon Drive\GoodNotes\Github\Bras Robot
