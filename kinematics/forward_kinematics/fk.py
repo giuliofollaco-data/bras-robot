@@ -159,7 +159,7 @@ def init_fk(robot):
 
 def forward(q, dh, T0, T_ee, keep_intermediate=False):
     """Configuration angulaire q = (q1, ..., qn) -> transformation homogène world -> end effector.
-    keep_intermediate : si True, retourne (T, transforms) avec transforms = [T_{world->0}, ..., T_{world->n}].
+    keep_intermediate : si True, retourne (T, transforms) avec transforms = [T_{0->1}, ..., T_{world->n}].
     """
     n = len(dh)
     q = np.asarray(q, dtype=float)
