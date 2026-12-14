@@ -17,18 +17,23 @@
 \contentsline {paragraph}{Caractérisation quantitative et analyse géométrique.}{15}{paragraph*.18}%
 \contentsline {paragraph}{Analyse des 5 degrés de liberté contrôlés dans $\mathrm {SE}(3)$.}{17}{paragraph*.21}%
 \contentsline {paragraph}{Distinction \emph {reachable} / \emph {dexterous workspace} et dextérité en tangage.}{18}{paragraph*.23}%
-\contentsline {section}{\numberline {3}Cinématique différentielle et Jacobienne (P2)}{20}{section.3}%
-\contentsline {section}{\numberline {4}Cinématique inverse (P3)}{20}{section.4}%
-\contentsline {section}{\numberline {5}Commande et manipulation scriptée (P4)}{20}{section.5}%
-\contentsline {section}{\numberline {6}Apprentissage par renforcement et Sim2Real (P5--P6)}{20}{section.6}%
-\contentsline {section}{\numberline {7}Apprentissage par imitation, Diffusion Policy et VLA (P7)}{20}{section.7}%
-\contentsline {section}{\numberline {8}Déploiement sur SO-101 réel}{20}{section.8}%
-\contentsline {section}{\numberline {A}Modèle SO-101 et MuJoCo}{21}{appendix.A}%
-\contentsline {subsection}{\numberline {A.1}Architecture des fichiers MJCF (\texttt {so101\_new\_calib.xml} et \texttt {scene.xml})}{21}{subsection.A.1}%
-\contentsline {subsection}{\numberline {A.2}Paramètres inertiels des corps rigides}{21}{subsection.A.2}%
-\contentsline {subsection}{\numberline {A.3}Modèle dynamique des actionneurs \texttt {STS3215} et dissipations articulaires}{22}{subsection.A.3}%
-\contentsline {subsection}{\numberline {A.4}Formulation mathématique de la dynamique et pipeline interne de MuJoCo}{22}{subsection.A.4}%
-\contentsline {paragraph}{Équations d'Euler--Lagrange sous contraintes.}{22}{paragraph*.26}%
-\contentsline {paragraph}{Résolution convexe des contraintes.}{23}{paragraph*.27}%
-\contentsline {paragraph}{Intégration temporelle et amortissement implicite.}{23}{paragraph*.28}%
-\contentsline {paragraph}{Pipeline algorithmique (\texttt {mj\_forward} / \texttt {mj\_step}) et séparation \texttt {MjModel} / \texttt {MjData}.}{23}{paragraph*.29}%
+\contentsline {section}{\numberline {3}Cinématique différentielle et Jacobienne}{20}{section.3}%
+\contentsline {subsection}{\numberline {3.1}Jacobienne géométrique}{20}{subsection.3.1}%
+\contentsline {paragraph}{Définition et rôle.}{20}{paragraph*.25}%
+\contentsline {paragraph}{Calcul par transformations homogènes successives (algorithme de Siciliano).}{20}{paragraph*.26}%
+\contentsline {paragraph}{Protocole de validation.}{21}{paragraph*.27}%
+\contentsline {paragraph}{Résultats quantitatifs et analyse.}{21}{paragraph*.28}%
+\contentsline {section}{\numberline {4}Cinématique inverse (P3)}{24}{section.4}%
+\contentsline {section}{\numberline {5}Commande et manipulation scriptée (P4)}{24}{section.5}%
+\contentsline {section}{\numberline {6}Apprentissage par renforcement et Sim2Real (P5--P6)}{24}{section.6}%
+\contentsline {section}{\numberline {7}Apprentissage par imitation, Diffusion Policy et VLA (P7)}{24}{section.7}%
+\contentsline {section}{\numberline {8}Déploiement sur SO-101 réel}{24}{section.8}%
+\contentsline {section}{\numberline {A}Modèle SO-101 et MuJoCo}{25}{appendix.A}%
+\contentsline {subsection}{\numberline {A.1}Architecture des fichiers MJCF (\texttt {so101\_new\_calib.xml} et \texttt {scene.xml})}{25}{subsection.A.1}%
+\contentsline {subsection}{\numberline {A.2}Paramètres inertiels des corps rigides}{25}{subsection.A.2}%
+\contentsline {subsection}{\numberline {A.3}Modèle dynamique des actionneurs \texttt {STS3215} et dissipations articulaires}{26}{subsection.A.3}%
+\contentsline {subsection}{\numberline {A.4}Formulation mathématique de la dynamique et pipeline interne de MuJoCo}{26}{subsection.A.4}%
+\contentsline {paragraph}{Équations d'Euler--Lagrange sous contraintes.}{26}{paragraph*.34}%
+\contentsline {paragraph}{Résolution convexe des contraintes.}{27}{paragraph*.35}%
+\contentsline {paragraph}{Intégration temporelle et amortissement implicite.}{27}{paragraph*.36}%
+\contentsline {paragraph}{Pipeline algorithmique (\texttt {mj\_forward} / \texttt {mj\_step}) et séparation \texttt {MjModel} / \texttt {MjData}.}{27}{paragraph*.37}%

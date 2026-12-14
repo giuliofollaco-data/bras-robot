@@ -75,41 +75,61 @@
 \@writefile{lof}{\contentsline {figure}{\numberline {10}{\ignorespaces Validation empirique de la structure 5~DDL du SO-101 dans $\mathrm  {SE}(3)$ ($N = 200\,000$, \texttt  {seed = 42}) : (a)~effondrement du lacet $\psi _{\text  {ee}}$ sur l'azimut radial $\psi _{\text  {pos}}$ (modulo $180^\circ $) ; (b)~alignement radial des projections horizontales de $\hat  {\bm  {x}}_{\text  {ee}}$ depuis l'axe $J_1$ ; (c)~indépendance du tangage $\theta _{\text  {pitch}}$ et du roulis $\phi _{\text  {roll}}$ à position quasi fixée autour de $\bm  {p}^*$, à lacet quasiment constant.}}{18}{figure.caption.22}\protected@file@percent }
 \newlabel{fig:analyse_5ddl}{{10}{18}{Validation empirique de la structure 5~DDL du SO-101 dans $\SE $ ($N = 200\,000$, \texttt {seed = 42}) : (a)~effondrement du lacet $\psi _{\text {ee}}$ sur l'azimut radial $\psi _{\text {pos}}$ (modulo $180^\circ $) ; (b)~alignement radial des projections horizontales de $\hat {\vect {x}}_{\text {ee}}$ depuis l'axe $J_1$ ; (c)~indépendance du tangage $\theta _{\text {pitch}}$ et du roulis $\phi _{\text {roll}}$ à position quasi fixée autour de $\vect {p}^*$, à lacet quasiment constant}{figure.caption.22}{}}
 \@writefile{toc}{\contentsline {paragraph}{Distinction \emph  {reachable} / \emph  {dexterous workspace} et dextérité en tangage.}{18}{paragraph*.23}\protected@file@percent }
-\citation{siciliano2009robotics}
-\citation{lynch2017modern}
 \@writefile{lof}{\contentsline {figure}{\numberline {11}{\ignorespaces Dextérité en orientation et sous-espaces fonctionnels du SO-101 ($N = 250\,000$, \texttt  {seed = 42}) : (a)~carte de chaleur de l'amplitude de tangage $\Delta \theta _{\text  {sag}}(\rho , z)$ dans le plan sagittal (étendue circulaire exacte sur $S^1$, cellules de $\SI {14}{\milli \meter }$) ; (b)~comparaison dans le plan $(X, Y)$ pour $Z \ge 0$ entre le \emph  {reachable workspace} $\mathcal  {W}_{z \ge 0}$ et les zones compatibles avec une prise horizontale ($|\theta _{\text  {sag}}| \le 15^\circ $) ou verticale par le dessus ($|\theta _{\text  {sag}} + 90^\circ | \le 15^\circ $).}}{19}{figure.caption.24}\protected@file@percent }
 \newlabel{fig:dexterous_workspace}{{11}{19}{Dextérité en orientation et sous-espaces fonctionnels du SO-101 ($N = 250\,000$, \texttt {seed = 42}) : (a)~carte de chaleur de l'amplitude de tangage $\Delta \theta _{\text {sag}}(\rho , z)$ dans le plan sagittal (étendue circulaire exacte sur $S^1$, cellules de $\SI {14}{\milli \meter }$) ; (b)~comparaison dans le plan $(X, Y)$ pour $Z \ge 0$ entre le \emph {reachable workspace} $\mathcal {W}_{z \ge 0}$ et les zones compatibles avec une prise horizontale ($|\theta _{\text {sag}}| \le 15^\circ $) ou verticale par le dessus ($|\theta _{\text {sag}} + 90^\circ | \le 15^\circ $)}{figure.caption.24}{}}
+\citation{siciliano2009robotics}
+\citation{lynch2017modern}
+\citation{siciliano2009robotics}
+\@writefile{toc}{\contentsline {section}{\numberline {3}Cinématique différentielle et Jacobienne}{20}{section.3}\protected@file@percent }
+\newlabel{sec:jacobian}{{3}{20}{Cinématique différentielle et Jacobienne}{section.3}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {3.1}Jacobienne géométrique}{20}{subsection.3.1}\protected@file@percent }
+\newlabel{subsec:jacobian_geometric}{{3.1}{20}{Jacobienne géométrique}{subsection.3.1}{}}
+\@writefile{toc}{\contentsline {paragraph}{Définition et rôle.}{20}{paragraph*.25}\protected@file@percent }
+\newlabel{eq:jacobian_def}{{9}{20}{Définition et rôle}{equation.9}{}}
+\@writefile{toc}{\contentsline {paragraph}{Calcul par transformations homogènes successives (algorithme de Siciliano).}{20}{paragraph*.26}\protected@file@percent }
+\newlabel{eq:jacobian_col}{{10}{20}{Calcul par transformations homogènes successives (algorithme de Siciliano)}{equation.10}{}}
+\citation{siciliano2009robotics}
+\@writefile{toc}{\contentsline {paragraph}{Protocole de validation.}{21}{paragraph*.27}\protected@file@percent }
+\newlabel{eq:jacobian_fd}{{11}{21}{Protocole de validation}{equation.11}{}}
+\@writefile{toc}{\contentsline {paragraph}{Résultats quantitatifs et analyse.}{21}{paragraph*.28}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {6}{\ignorespaces Validation croisée triple de la Jacobienne géométrique du SO-101 ($N = 1\,000$ configurations aléatoires, \texttt  {seed = 42}, $h = 10^{-5}\,\si {\radian }$). Toutes les erreurs sont mesurées en norme $\ell _\infty $.}}{21}{table.caption.29}\protected@file@percent }
+\newlabel{tab:jacobian_validation}{{6}{21}{Validation croisée triple de la Jacobienne géométrique du SO-101 ($N = 1\,000$ configurations aléatoires, \texttt {seed = 42}, $h = 10^{-5}\,\si {\radian }$). Toutes les erreurs sont mesurées en norme $\ell _\infty $}{table.caption.29}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {12}{\ignorespaces Distributions en $\log _{10}$ des erreurs maximales ($\ell _\infty $) de la Jacobienne géométrique sur $N = 1\,000$ configurations aléatoires (\texttt  {seed = 42}), séparées en blocs linéaire $\bm  {J}_v$ et angulaire $\bm  {J}_\omega $ : à gauche face à \texttt  {mj\_jacSite} (max $3{,}59 \times 10^{-15}$), à droite face aux différences finies centrées à $h = 10^{-5}\,\si {\radian }$ (max $8{,}80 \times 10^{-11}$).}}{22}{figure.caption.30}\protected@file@percent }
+\newlabel{fig:jac_val_dist}{{12}{22}{Distributions en $\log _{10}$ des erreurs maximales ($\ell _\infty $) de la Jacobienne géométrique sur $N = 1\,000$ configurations aléatoires (\texttt {seed = 42}), séparées en blocs linéaire $\mat {J}_v$ et angulaire $\mat {J}_\omega $ : à gauche face à \texttt {mj\_jacSite} (max $3{,}59 \times 10^{-15}$), à droite face aux différences finies centrées à $h = 10^{-5}\,\si {\radian }$ (max $8{,}80 \times 10^{-11}$)}{figure.caption.30}{}}
 \citation{buss2004introduction}
 \citation{sugihara2011solvability}
 \citation{haviland2022manipulator}
+\@writefile{lof}{\contentsline {figure}{\numberline {13}{\ignorespaces Sensibilité des différences finies centrées au pas de perturbation $h \in [10^{-11}, 10^{-1}]\,\si {\radian }$ (médiane et bande P10--P90 sur 50 configurations). Les régimes d'erreur d'arrondi $O(\varepsilon _{\text  {mach}}/h)$ et de troncature $O(h^2)$ encadrent le minimum numérique atteint autour du pas retenu $h = 10^{-5}\,\si {\radian }$.}}{23}{figure.caption.31}\protected@file@percent }
+\newlabel{fig:jac_step_h}{{13}{23}{Sensibilité des différences finies centrées au pas de perturbation $h \in [10^{-11}, 10^{-1}]\,\si {\radian }$ (médiane et bande P10--P90 sur 50 configurations). Les régimes d'erreur d'arrondi $O(\varepsilon _{\text {mach}}/h)$ et de troncature $O(h^2)$ encadrent le minimum numérique atteint autour du pas retenu $h = 10^{-5}\,\si {\radian }$}{figure.caption.31}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {14}{\ignorespaces Évolution des erreurs $\|\bm  {J}_{\text  {geom}}(t) - \bm  {J}_{\text  {mj}}(t)\|_\infty $ et $\|\bm  {J}_{\text  {geom}}(t) - \bm  {J}_{\text  {DF}}(t)\|_\infty $ le long d'une trajectoire articulaire lisse $\bm  {q}(t)$ (250~points) : les écarts restent stationnaires tout au long du mouvement.}}{23}{figure.caption.32}\protected@file@percent }
+\newlabel{fig:jac_err_traj}{{14}{23}{Évolution des erreurs $\|\mat {J}_{\text {geom}}(t) - \mat {J}_{\text {mj}}(t)\|_\infty $ et $\|\mat {J}_{\text {geom}}(t) - \mat {J}_{\text {DF}}(t)\|_\infty $ le long d'une trajectoire articulaire lisse $\vect {q}(t)$ (250~points) : les écarts restent stationnaires tout au long du mouvement}{figure.caption.32}{}}
 \citation{schulman2017proximal}
 \citation{agarwal2021deep}
 \citation{chi2023diffusion}
-\@writefile{toc}{\contentsline {section}{\numberline {3}Cinématique différentielle et Jacobienne (P2)}{20}{section.3}\protected@file@percent }
-\@writefile{toc}{\contentsline {section}{\numberline {4}Cinématique inverse (P3)}{20}{section.4}\protected@file@percent }
-\@writefile{toc}{\contentsline {section}{\numberline {5}Commande et manipulation scriptée (P4)}{20}{section.5}\protected@file@percent }
-\@writefile{toc}{\contentsline {section}{\numberline {6}Apprentissage par renforcement et Sim2Real (P5--P6)}{20}{section.6}\protected@file@percent }
-\@writefile{toc}{\contentsline {section}{\numberline {7}Apprentissage par imitation, Diffusion Policy et VLA (P7)}{20}{section.7}\protected@file@percent }
-\@writefile{toc}{\contentsline {section}{\numberline {8}Déploiement sur SO-101 réel}{20}{section.8}\protected@file@percent }
-\@writefile{toc}{\contentsline {section}{\numberline {A}Modèle SO-101 et MuJoCo}{21}{appendix.A}\protected@file@percent }
-\newlabel{annexe:mujoco}{{A}{21}{Modèle SO-101 et MuJoCo}{appendix.A}{}}
-\@writefile{toc}{\contentsline {subsection}{\numberline {A.1}Architecture des fichiers MJCF (\texttt  {so101\_new\_calib.xml} et \texttt  {scene.xml})}{21}{subsection.A.1}\protected@file@percent }
-\@writefile{toc}{\contentsline {subsection}{\numberline {A.2}Paramètres inertiels des corps rigides}{21}{subsection.A.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {4}Cinématique inverse (P3)}{24}{section.4}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {5}Commande et manipulation scriptée (P4)}{24}{section.5}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {6}Apprentissage par renforcement et Sim2Real (P5--P6)}{24}{section.6}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {7}Apprentissage par imitation, Diffusion Policy et VLA (P7)}{24}{section.7}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {8}Déploiement sur SO-101 réel}{24}{section.8}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {A}Modèle SO-101 et MuJoCo}{25}{appendix.A}\protected@file@percent }
+\newlabel{annexe:mujoco}{{A}{25}{Modèle SO-101 et MuJoCo}{appendix.A}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {A.1}Architecture des fichiers MJCF (\texttt  {so101\_new\_calib.xml} et \texttt  {scene.xml})}{25}{subsection.A.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {A.2}Paramètres inertiels des corps rigides}{25}{subsection.A.2}\protected@file@percent }
 \citation{todorov2012mujoco}
 \citation{siciliano2009robotics}
-\@writefile{lot}{\contentsline {table}{\numberline {6}{\ignorespaces Paramètres inertiels des 7~corps rigides du manipulateur SO-101 extraits de \texttt  {MjModel} (centre de masse $\bm  {c}_k$ exprimé dans le repère local du corps ; moments principaux d'inertie $I_1 \ge I_2 \ge I_3$ dans le repère principal du corps).}}{22}{table.caption.25}\protected@file@percent }
-\newlabel{tab:inertie_so101}{{6}{22}{Paramètres inertiels des 7~corps rigides du manipulateur SO-101 extraits de \texttt {MjModel} (centre de masse $\vect {c}_k$ exprimé dans le repère local du corps ; moments principaux d'inertie $I_1 \ge I_2 \ge I_3$ dans le repère principal du corps)}{table.caption.25}{}}
-\@writefile{toc}{\contentsline {subsection}{\numberline {A.3}Modèle dynamique des actionneurs \texttt  {STS3215} et dissipations articulaires}{22}{subsection.A.3}\protected@file@percent }
-\newlabel{eq:sts3215_pd}{{9}{22}{Modèle dynamique des actionneurs \texttt {STS3215} et dissipations articulaires}{equation.9}{}}
-\@writefile{toc}{\contentsline {subsection}{\numberline {A.4}Formulation mathématique de la dynamique et pipeline interne de MuJoCo}{22}{subsection.A.4}\protected@file@percent }
-\@writefile{toc}{\contentsline {paragraph}{Équations d'Euler--Lagrange sous contraintes.}{22}{paragraph*.26}\protected@file@percent }
-\newlabel{eq:euler_lagrange}{{10}{22}{Équations d'Euler--Lagrange sous contraintes}{equation.10}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {7}{\ignorespaces Paramètres inertiels des 7~corps rigides du manipulateur SO-101 extraits de \texttt  {MjModel} (centre de masse $\bm  {c}_k$ exprimé dans le repère local du corps ; moments principaux d'inertie $I_1 \ge I_2 \ge I_3$ dans le repère principal du corps).}}{26}{table.caption.33}\protected@file@percent }
+\newlabel{tab:inertie_so101}{{7}{26}{Paramètres inertiels des 7~corps rigides du manipulateur SO-101 extraits de \texttt {MjModel} (centre de masse $\vect {c}_k$ exprimé dans le repère local du corps ; moments principaux d'inertie $I_1 \ge I_2 \ge I_3$ dans le repère principal du corps)}{table.caption.33}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {A.3}Modèle dynamique des actionneurs \texttt  {STS3215} et dissipations articulaires}{26}{subsection.A.3}\protected@file@percent }
+\newlabel{eq:sts3215_pd}{{12}{26}{Modèle dynamique des actionneurs \texttt {STS3215} et dissipations articulaires}{equation.12}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {A.4}Formulation mathématique de la dynamique et pipeline interne de MuJoCo}{26}{subsection.A.4}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Équations d'Euler--Lagrange sous contraintes.}{26}{paragraph*.34}\protected@file@percent }
+\newlabel{eq:euler_lagrange}{{13}{26}{Équations d'Euler--Lagrange sous contraintes}{equation.13}{}}
 \citation{todorov2012mujoco}
-\@writefile{toc}{\contentsline {paragraph}{Résolution convexe des contraintes.}{23}{paragraph*.27}\protected@file@percent }
-\newlabel{eq:mujoco_convex}{{11}{23}{Résolution convexe des contraintes}{equation.11}{}}
-\@writefile{toc}{\contentsline {paragraph}{Intégration temporelle et amortissement implicite.}{23}{paragraph*.28}\protected@file@percent }
-\newlabel{eq:semi_implicit_euler}{{12}{23}{Intégration temporelle et amortissement implicite}{equation.12}{}}
-\@writefile{toc}{\contentsline {paragraph}{Pipeline algorithmique (\texttt  {mj\_forward} / \texttt  {mj\_step}) et séparation \texttt  {MjModel} / \texttt  {MjData}.}{23}{paragraph*.29}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Résolution convexe des contraintes.}{27}{paragraph*.35}\protected@file@percent }
+\newlabel{eq:mujoco_convex}{{14}{27}{Résolution convexe des contraintes}{equation.14}{}}
+\@writefile{toc}{\contentsline {paragraph}{Intégration temporelle et amortissement implicite.}{27}{paragraph*.36}\protected@file@percent }
+\newlabel{eq:semi_implicit_euler}{{15}{27}{Intégration temporelle et amortissement implicite}{equation.15}{}}
+\@writefile{toc}{\contentsline {paragraph}{Pipeline algorithmique (\texttt  {mj\_forward} / \texttt  {mj\_step}) et séparation \texttt  {MjModel} / \texttt  {MjData}.}{27}{paragraph*.37}\protected@file@percent }
 \bibstyle{plain}
 \bibdata{references}
 \bibcite{agarwal2021deep}{1}
@@ -122,6 +142,6 @@
 \bibcite{sugihara2011solvability}{8}
 \bibcite{todorov2012mujoco}{9}
 \bibcite{zakka2025mujoco}{10}
-\@writefile{lof}{\contentsline {figure}{\numberline {12}{\ignorespaces Pipeline algorithmique d'un pas de simulation MuJoCo (\texttt  {mj\_step}) et décomposition en trois étages de l'évaluation instantanée \texttt  {mj\_forward} opérant sur la paire (\texttt  {MjModel}, \texttt  {MjData}).}}{24}{figure.caption.30}\protected@file@percent }
-\newlabel{fig:pipeline_mujoco}{{12}{24}{Pipeline algorithmique d'un pas de simulation MuJoCo (\texttt {mj\_step}) et décomposition en trois étages de l'évaluation instantanée \texttt {mj\_forward} opérant sur la paire (\texttt {MjModel}, \texttt {MjData})}{figure.caption.30}{}}
-\gdef \@abspage@last{24}
+\@writefile{lof}{\contentsline {figure}{\numberline {15}{\ignorespaces Pipeline algorithmique d'un pas de simulation MuJoCo (\texttt  {mj\_step}) et décomposition en trois étages de l'évaluation instantanée \texttt  {mj\_forward} opérant sur la paire (\texttt  {MjModel}, \texttt  {MjData}).}}{28}{figure.caption.38}\protected@file@percent }
+\newlabel{fig:pipeline_mujoco}{{15}{28}{Pipeline algorithmique d'un pas de simulation MuJoCo (\texttt {mj\_step}) et décomposition en trois étages de l'évaluation instantanée \texttt {mj\_forward} opérant sur la paire (\texttt {MjModel}, \texttt {MjData})}{figure.caption.38}{}}
+\gdef \@abspage@last{28}

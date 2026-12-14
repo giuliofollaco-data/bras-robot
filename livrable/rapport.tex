@@ -864,9 +864,117 @@ Trois nuances pratiques ressortent de cette cartographie :
 Ces propriétés conditionnent directement la suite du travail : la Jacobienne géométrique $\mat{J}(\vect{q}) \in \R^{6 \times 5}$ (section~3) étant de rang au plus~5, toute tâche d'IK en pose complète 6D est génériquement sur-contrainte. Les solveurs d'IK (section~4) cibleront donc soit la \textbf{position 3D seule} (libérant 2~DDL de redondance dans le noyau de $\mat{J}_v \in \R^{3 \times 5}$), soit une \textbf{tâche 5D compatible} (position 3D, tangage et roulis), avec un échantillonnage des cibles restreint à l'emprise utile et dextre identifiée ci-dessus pour l'évaluation des contrôleurs et l'apprentissage par renforcement (sections~4 à~6).
 
 % =============================================================================
-\section{Cinématique différentielle et Jacobienne (P2)}
+\section{Cinématique différentielle et Jacobienne}\label{sec:jacobian}
 % =============================================================================
-\todo{Dérivation de la Jacobienne géométrique $\mat{J}(\vect{q}) \in \R^{6 \times 5}$, validation croisée face aux différences finies et à \texttt{mj\_jacSite} ($< 10^{-6}$), analyse SVD des singularités et ellipsoïdes de manipulabilité~\cite{siciliano2009robotics,lynch2017modern}.}
+
+La cinématique directe établie à la section~\ref{sec:fk} relie une configuration articulaire $\vect{q}$ à la pose statique de l'effecteur dans $\SE$. Pour commander le manipulateur en mouvement, résoudre le problème de cinématique inverse ou analyser ses configurations critiques, il faut caractériser la relation locale entre les variations de coordonnées articulaires et le mouvement instantané de l'effecteur : c'est l'objet de la \textbf{cinématique différentielle}. La section \ref{subsec:jacobian_geometric} présente la formulation géométrique de la matrice Jacobienne du SO-101, son calcul à partir des transformations homogènes successives et sa validation, avant d'aborder l'analyse des singularités et de la manipulabilité.
+
+% -----------------------------------------------------------------------------
+\subsection{Jacobienne géométrique}\label{subsec:jacobian_geometric}
+% -----------------------------------------------------------------------------
+
+\paragraph{Définition et rôle.}
+La \textbf{Jacobienne géométrique} $\mat{J}(\vect{q}) \in \R^{6 \times 5}$ est l'application linéaire tangente, dépendante de la configuration $\vect{q}$, qui relie le vecteur des vitesses articulaires $\dot{\vect{q}} \in \R^5$ au torseur cinématique (\emph{twist}) de l'effecteur \texttt{gripperframe} exprimé dans le repère monde $\mathcal{R}_w$~\cite{siciliano2009robotics,lynch2017modern} :
+\begin{equation}\label{eq:jacobian_def}
+  \vect{\xi}_{\text{ee}}
+  = \begin{bmatrix} \vect{v}_{\text{ee}} \\ \vect{\omega}_{\text{ee}} \end{bmatrix}
+  = \mat{J}(\vect{q})\,\dot{\vect{q}}
+  = \begin{bmatrix} \mat{J}_v(\vect{q}) \\ \mat{J}_\omega(\vect{q}) \end{bmatrix} \dot{\vect{q}},
+\end{equation}
+où $\vect{v}_{\text{ee}} \in \R^3$ désigne la vitesse linéaire du point \texttt{gripperframe}, $\vect{\omega}_{\text{ee}} \in \R^3$ le vecteur vitesse angulaire instantanée du corps \texttt{gripper}, et où les blocs $\mat{J}_v(\vect{q}) \in \R^{3 \times 5}$ et $\mat{J}_\omega(\vect{q}) \in \R^{3 \times 5}$ regroupent respectivement les contributions linéaires et angulaires. Contrairement à la \emph{Jacobienne analytique} — obtenue en dérivant une paramétrisation minimale de l'orientation (angles d'Euler) et donc affectée par des singularités de représentation (\emph{gimbal lock}) —, la Jacobienne géométrique opère directement sur le vecteur vitesse angulaire $\vect{\omega}_{\text{ee}}$ et ne présente aucune singularité artificielle liée au choix de coordonnées.
+
+Cette matrice constitue la brique centrale de toute la commande différentielle du bras :
+\begin{itemize}
+  \item \textbf{Cinématique inverse numérique et commande en vitesse (sections~4 et~5) :} à chaque itération d'un solveur d'IK (pseudo-inverse, moindres carrés amortis DLS ou formulation QP) ou d'un contrôleur \emph{resolved-rate}, la Jacobienne fournit la linéarisation locale permettant de traduire une erreur ou une vitesse cartésienne désirée en incrément articulaire $\Delta\vect{q}$ ou vitesse $\dot{\vect{q}}$.
+  \item \textbf{Analyse des singularités et de la redondance (sous-sections suivantes) :} la structure algébrique de $\mat{J}(\vect{q})$ (rang, valeurs singulières, image et noyau) identifie les postures où le bras perd localement des degrés de liberté ainsi que les mouvements internes exploitables pour des tâches secondaires.
+  \item \textbf{Dualité statique :} par le principe des travaux virtuels, la transposée $\mat{J}(\vect{q})^\top$ relie directement un torseur d'efforts cartésiens $\vect{F} = [\vect{f}^\top,\, \vect{m}^\top]^\top$ appliqué à l'effecteur aux couples articulaires d'équilibre correspondants via $\vect{\tau} = \mat{J}(\vect{q})^\top \vect{F}$.
+\end{itemize}
+
+\paragraph{Calcul par transformations homogènes successives (algorithme de Siciliano).}
+Le SO-101 étant composé exclusivement de cinq liaisons pivot (rotoïdes), le champ des vitesses de l'effecteur résulte par linéarité de la superposition des rotations élémentaires autour de chaque axe articulaire $(\vect{p}_j, \hat{\vect{z}}_j)$ exprimé dans $\mathcal{R}_w$. D'après la formulation géométrique de Siciliano~\cite[§3.1.3]{siciliano2009robotics}, la $j$-ième colonne de $\mat{J}(\vect{q})$ ($j \in \{1,\dots,5\}$) s'écrit directement :
+\begin{equation}\label{eq:jacobian_col}
+  \mat{J}_{:,j}(\vect{q})
+  = \begin{bmatrix} \mat{J}_{v,j}(\vect{q}) \\ \mat{J}_{\omega,j}(\vect{q}) \end{bmatrix}
+  = \begin{bmatrix} \hat{\vect{z}}_j(\vect{q}) \times \big(\vect{p}_{\text{ee}}(\vect{q}) - \vect{p}_j(\vect{q})\big) \\ \hat{\vect{z}}_j(\vect{q}) \end{bmatrix}.
+\end{equation}
+La vitesse angulaire induite par une vitesse $\dot{q}_j$ vaut simplement $\dot{q}_j\,\hat{\vect{z}}_j$, tandis que la vitesse linéaire du point $\vect{p}_{\text{ee}}$ est donnée par la formule de Varignon $\dot{q}_j\,\hat{\vect{z}}_j \times (\vect{p}_{\text{ee}} - \vect{p}_j)$, indépendante du point particulier $\vect{p}_j$ choisi sur l'axe de rotation $J_j$.
+
+Ce calcul exploite sans duplication la chaîne de cinématique directe implémentée à la section~\ref{sec:fk}. En appelant \texttt{forward(q, dh, T0, Tee, keep\_intermediate=True)}, on obtient en une seule passe :
+\begin{enumerate}
+  \item la pose finale de l'effecteur $\mat{T}_{\text{ee}}^{\text{world}}(\vect{q})$, dont la quatrième colonne fournit $\vect{p}_{\text{ee}}(\vect{q})$ ;
+  \item la suite des cinq transformations homogènes cumulées intermédiaires $\mat{T}_j^{\text{world}}(\vect{q})$, définies par $\mat{T}_j^{\text{world}} = \mat{T}_0^{\text{world}} \prod_{k=1}^{j} \mat{T}_k^{k-1}(q_k)$ pour $j = 1,\dots,5$.
+\end{enumerate}
+Une subtilité d'indexation découle du choix de la convention \textbf{DH modifiée} (section~\ref{subsec:dh_convention}) : dans la formulation DH standard de Siciliano~\cite{siciliano2009robotics}, l'axe de l'articulation $j$ est porté par $\hat{\vect{z}}_{j-1}$ (repère $\{j-1\}$), alors qu'en DH modifiée chaque axe $J_j$ est porté par le repère $\{j\}$ lui-même. L'axe unitaire $\hat{\vect{z}}_j(\vect{q})$ et l'origine $\vect{p}_j(\vect{q})$ sont donc lus directement dans la troisième et la quatrième colonne de $\mat{T}_j^{\text{world}}(\vect{q})$, permettant d'assembler les cinq colonnes de $\mat{J}(\vect{q})$ via~\eqref{eq:jacobian_col} (\texttt{jacobian\_geometric} dans \texttt{kinematics/jacobian/jacobian\_geometric.py}).
+
+\paragraph{Protocole de validation.}
+Afin d'écarter simultanément toute erreur d'implémentation géométrique et toute incohérence de modèle avec le simulateur, l'algorithme analytique $\mat{J}_{\text{geom}}(\vect{q})$ est confronté à deux références indépendantes via le script \texttt{validate\_jacobian.py} :
+\begin{itemize}
+  \item \textbf{Différences finies centrées ($\mat{J}_{\text{DF}}$) sur \texttt{forward(q)} :} cette référence vérifie que $\mat{J}_{\text{geom}}$ est effectivement la différentielle exacte de notre cinématique directe. Pour chaque articulation $j$ perturbée de $\pm h\vect{e}_j$ ($h = 10^{-5}\,\si{\radian}$), on calcule les poses $\mat{T}_+ = f_{\text{FK}}(\vect{q} + h\vect{e}_j)$ et $\mat{T}_- = f_{\text{FK}}(\vect{q} - h\vect{e}_j)$, puis :
+  \begin{equation}\label{eq:jacobian_fd}
+    \mat{J}_{v,j}^{\text{DF}} = \frac{\vect{p}_+ - \vect{p}_-}{2h},
+    \qquad
+    [\mat{J}_{\omega,j}^{\text{DF}}]_\times \approx \frac{\delta\mat{R}_j - \delta\mat{R}_j^\top}{4h}
+    \quad\text{avec}\quad
+    \delta\mat{R}_j = \mat{R}_+\mat{R}_-^\top,
+  \end{equation}
+  la multiplication à droite par $\mat{R}_-^\top$ exprimant l'incrément de rotation dans le repère monde $\mathcal{R}_w$, dont le vecteur vitesse angulaire est extrait par l'opérateur inverse $\vee : \mathfrak{so}(3) \to \R^3$.
+  \item \textbf{Oracle MuJoCo ($\mat{J}_{\text{mj}}$) via \texttt{mujoco.mj\_jacSite} :} après mise à jour de l'état articulaire (\texttt{mj\_forward}), \texttt{mj\_jacSite} fournit directement les blocs $(\mat{J}_p, \mat{J}_r) \in \R^{3 \times n_v}$ du site \texttt{gripperframe} dans $\mathcal{R}_w$. On en extrait les cinq colonnes correspondant aux vitesses généralisées du bras (\texttt{robot.\_arm\_qvel}, en excluant le sixième DDL \texttt{gripper}).
+\end{itemize}
+La validation porte sur $N = 1\,000$ configurations aléatoires tirées uniformément dans les butées (\texttt{seed = 42}), complétées par quatre cas limites déterministes ($\vect{q}=\vect{0}$, \texttt{home}, butées minimales et maximales) et une trajectoire articulaire continue de $250$ points. Les critères d'acceptation sont fixés à $10^{-12}$ face à \texttt{mj\_jacSite} (même géométrie que \texttt{fk.py}) et $10^{-6}$ face aux différences finies centrées.
+
+\paragraph{Résultats quantitatifs et analyse.}
+Le tableau~\ref{tab:jacobian_validation} synthétise les écarts mesurés en norme infinie $\|\cdot\|_\infty$ (erreur maximale composante par composante) ainsi que les temps d'exécution moyens par appel.
+
+\begin{table}[H]
+  \centering
+  \caption{Validation croisée triple de la Jacobienne géométrique du SO-101 ($N = 1\,000$ configurations aléatoires, \texttt{seed = 42}, $h = 10^{-5}\,\si{\radian}$). Toutes les erreurs sont mesurées en norme $\ell_\infty$.}
+  \label{tab:jacobian_validation}
+  \small
+  \begin{tabular}{@{}lrrrrl@{}}
+    \toprule
+    Comparaison & Médiane & P99 & Maximum & Seuil & Statut \\
+    \midrule
+    $\|\mat{J}_{v,\text{geom}} - \mat{J}_{v,\text{mj}}\|_\infty$ (\si{\meter\per\radian})  & $5{,}55 \times 10^{-16}$ & $8{,}71 \times 10^{-16}$ & $9{,}25 \times 10^{-16}$ & $10^{-12}$ & \textbf{PASS} \\
+    $\|\mat{J}_{\omega,\text{geom}} - \mat{J}_{\omega,\text{mj}}\|_\infty$ (1)              & $2{,}22 \times 10^{-15}$ & $3{,}32 \times 10^{-15}$ & $3{,}59 \times 10^{-15}$ & $10^{-12}$ & \textbf{PASS} \\
+    $\|\mat{J}_{\text{geom}} - \mat{J}_{\text{mj}}\|_\infty$ (global)                       & $2{,}22 \times 10^{-15}$ & $3{,}32 \times 10^{-15}$ & $3{,}59 \times 10^{-15}$ & $10^{-12}$ & \textbf{PASS} \\
+    \midrule
+    $\|\mat{J}_{v,\text{geom}} - \mat{J}_{v,\text{DF}}\|_\infty$ (\si{\meter\per\radian})  & $4{,}41 \times 10^{-12}$ & $1{,}16 \times 10^{-11}$ & $1{,}42 \times 10^{-11}$ & $10^{-6}$  & \textbf{PASS} \\
+    $\|\mat{J}_{\omega,\text{geom}} - \mat{J}_{\omega,\text{DF}}\|_\infty$ (1)              & $6{,}80 \times 10^{-11}$ & $8{,}38 \times 10^{-11}$ & $8{,}80 \times 10^{-11}$ & $10^{-6}$  & \textbf{PASS} \\
+    $\|\mat{J}_{\text{geom}} - \mat{J}_{\text{DF}}\|_\infty$ (global)                       & $6{,}80 \times 10^{-11}$ & $8{,}38 \times 10^{-11}$ & $8{,}80 \times 10^{-11}$ & $10^{-6}$  & \textbf{PASS} \\
+    $\|\mat{J}_{\text{DF}} - \mat{J}_{\text{mj}}\|_\infty$ (global)                         & $6{,}80 \times 10^{-11}$ & $8{,}38 \times 10^{-11}$ & $8{,}80 \times 10^{-11}$ & $10^{-6}$  & \textbf{PASS} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Les résultats valident intégralement l'implémentation sur l'ensemble des régimes testés :
+\begin{itemize}
+  \item \textbf{Précision machine face à MuJoCo :} sur les $1\,000$ configurations aléatoires (figure~\ref{fig:jac_val_dist}, gauche) comme sur les quatre cas limites ($\vect{q}=\vect{0}$ : $2{,}58 \times 10^{-15}$ ; \texttt{home} : $2{,}43 \times 10^{-15}$ ; butées min/max : $2{,}17 \times 10^{-15}$), l'écart maximal à \texttt{mj\_jacSite} plafonne à $3{,}59 \times 10^{-15}$ — plus de deux ordres de grandeur sous le seuil requis. L'erreur sur $\mat{J}_v$ reste même inférieure à $10^{-15}\,\si{\meter\per\radian}$ en raison de l'échelle métrique sub-unitaire des bras de levier ($\sim\SI{0.3}{\meter}$).
+  \item \textbf{Cohérence différentielle et justification du pas $h$ :} l'écart aux différences finies centrées ($h = 10^{-5}\,\si{\radian}$) atteint au maximum $8{,}80 \times 10^{-11}$ (figure~\ref{fig:jac_val_dist}, droite), quatre ordres de grandeur sous le seuil $10^{-6}$. La courbe de sensibilité au pas $h \in [10^{-11}, 10^{-1}]\,\si{\radian}$ (figure~\ref{fig:jac_step_h}) retrouve le compromis classique en \emph{double precision} entre erreur de troncature d'ordre $O(h^2)$ aux grands pas et erreur d'arrondi en $O(\varepsilon_{\text{mach}}/h)$ aux pas trop faibles, avec un optimum situé précisément autour de $h \in [3\times 10^{-6},\, 10^{-5}]\,\si{\radian}$.
+  \item \textbf{Stabilité sur trajectoire et coût de calcul :} le long d'une trajectoire continue $\vect{q}(t)$ (figure~\ref{fig:jac_err_traj}), les écarts demeurent strictement stationnaires sans dérive ni pic singulier. En termes de performance, un appel à \texttt{jacobian\_geometric} requiert \SI{118.6}{\micro\second} en moyenne (quasi identique au coût de \texttt{forward} seul, la passe intermédiaire ne rajoutant qu'un surcoût négligeable), contre \SI{287.2}{\micro\second} pour les différences finies (qui exigent $2n = 10$ évaluations de FK) et \SI{38.2}{\micro\second} pour le noyau compilé C de \texttt{mj\_jacSite}.
+\end{itemize}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{../kinematics/jacobian/figures/fig1_validation_croisee_distributions.png}
+  \caption{Distributions en $\log_{10}$ des erreurs maximales ($\ell_\infty$) de la Jacobienne géométrique sur $N = 1\,000$ configurations aléatoires (\texttt{seed = 42}), séparées en blocs linéaire $\mat{J}_v$ et angulaire $\mat{J}_\omega$ : à gauche face à \texttt{mj\_jacSite} (max $3{,}59 \times 10^{-15}$), à droite face aux différences finies centrées à $h = 10^{-5}\,\si{\radian}$ (max $8{,}80 \times 10^{-11}$).}
+  \label{fig:jac_val_dist}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.90\linewidth]{../kinematics/jacobian/figures/fig2_sensibilite_pas_h.png}
+  \caption{Sensibilité des différences finies centrées au pas de perturbation $h \in [10^{-11}, 10^{-1}]\,\si{\radian}$ (médiane et bande P10--P90 sur 50 configurations). Les régimes d'erreur d'arrondi $O(\varepsilon_{\text{mach}}/h)$ et de troncature $O(h^2)$ encadrent le minimum numérique atteint autour du pas retenu $h = 10^{-5}\,\si{\radian}$.}
+  \label{fig:jac_step_h}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.92\linewidth]{../kinematics/jacobian/figures/fig3_erreur_trajectoire.png}
+  \caption{Évolution des erreurs $\|\mat{J}_{\text{geom}}(t) - \mat{J}_{\text{mj}}(t)\|_\infty$ et $\|\mat{J}_{\text{geom}}(t) - \mat{J}_{\text{DF}}(t)\|_\infty$ le long d'une trajectoire articulaire lisse $\vect{q}(t)$ (250~points) : les écarts restent stationnaires tout au long du mouvement.}
+  \label{fig:jac_err_traj}
+\end{figure}
+
+\todo{Sous-sections suivantes de la section~\ref{sec:jacobian} : analyse SVD des singularités physiques et du rôle de \texttt{wrist\_roll} (3.2), puis ellipsoïdes de vitesses et indice de manipulabilité de Yoshikawa (3.3).}
 
 % =============================================================================
 \section{Cinématique inverse (P3)}
